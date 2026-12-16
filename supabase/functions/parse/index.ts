@@ -10,7 +10,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash'
+const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite'
 const DAILY_LIMIT = Number(Deno.env.get('AI_DAILY_LIMIT') ?? '60')
 
 const schema = {
@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt(b) }] },
       contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1 },
+      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.1, maxOutputTokens: 8192 },
     }),
   })
   if (res.status === 429) return json({ error: 'quota' }, 429)
@@ -121,11 +121,21 @@ Deno.serve(async (req) => {
     return json({ error: 'upstream', status: res.status, detail }, 502)
   }
   const out = await res.json()
-  const raw = out?.candidates?.[0]?.content?.parts?.[0]?.text
+  const cand = out?.candidates?.[0]
+  // gộp mọi phần chữ (bỏ phần "suy nghĩ"), gỡ dấu ``` nếu model bọc JSON
+  // deno-lint-ignore no-explicit-any
+  const outText: string = (cand?.content?.parts ?? []).filter((p: any) => typeof p.text === 'string' && !p.thought).map((p: any) => p.text).join('')
+  const cleaned = outText.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
   try {
-    const parsed = JSON.parse(raw)
+    const parsed = JSON.parse(cleaned)
     return json({ items: Array.isArray(parsed.items) ? parsed.items : [] })
   } catch {
-    return json({ error: 'bad-model-output' }, 502)
+    console.error('bad model output', cand?.finishReason, outText.slice(0, 300))
+    return json({
+      error: 'bad-model-output',
+      finishReason: cand?.finishReason ?? null,
+      blockReason: out?.promptFeedback?.blockReason ?? null,
+      snippet: outText.slice(0, 200),
+    }, 502)
   }
 })
