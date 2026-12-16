@@ -125,6 +125,8 @@ export async function aiParse(
     if (status === 404) throw new AiError('Chưa deploy hàm "parse" trên Supabase (lỗi 404).', 'failed')
     if (body?.error === 'server-not-configured') throw new AiError('Hàm parse chưa có secret GEMINI_API_KEY trên Supabase.', 'failed')
     if (body?.error === 'upstream') throw new AiError(`Gemini báo lỗi ${body.status ?? ''}: ${body.detail ?? 'không rõ'}`, 'failed')
+    if (body?.error === 'bad-model-output')
+      throw new AiError(`AI trả về dữ liệu không đọc được (${body.finishReason ?? body.blockReason ?? 'không rõ'}): ${body.snippet || '(rỗng)'}`, 'failed')
     if (status === undefined) throw new AiError('Không kết nối được hàm parse (mạng, hoặc hàm chưa được deploy).', 'failed')
     throw new AiError(`Không gọi được AI (mã ${status}${body?.error ? `, ${body.error}` : ''}).`, 'failed')
   }
