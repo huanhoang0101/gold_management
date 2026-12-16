@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { Category } from '../db'
+import { db, upsert, type Category } from '../db'
 import type { Draft, EventDraft, TxnDraft } from '../lib/parser'
 import { validateDraft } from '../lib/proposals'
 import { toInt, WEEKDAY_SHORT } from '../lib/util'
-import { Sheet } from './Sheet'
+import { COLOR_CHOICES, Sheet } from './Sheet'
 
 export function DraftEditor({ draft, cats, onSave, onClose }: { draft: Draft; cats: Category[]; onSave: (d: Draft) => void; onClose: () => void }) {
   return (
@@ -135,6 +135,12 @@ function EventEditor({ d, cats, onSave }: { d: EventDraft; cats: Category[]; onS
       <label className="label">Loại</label>
       <div className="flex flex-wrap gap-2">
         {evCats.map((c) => <button key={c.id} className={`chip ${v.categoryId === c.id ? 'on' : ''}`} onClick={() => set('categoryId', c.id)}>{c.icon} {c.name}</button>)}
+        <button className="chip" onClick={async () => {
+          const name = prompt('Tên loại lịch trình mới')?.trim()
+          if (!name) return
+          const color = COLOR_CHOICES[Math.floor(Math.random() * COLOR_CHOICES.length)]
+          set('categoryId', await upsert(db.categories, { name, kind: 'event', color, icon: '📌' }))
+        }}>+ Loại mới</button>
       </div>
       <label className="label">Ngày</label>
       <input className="input" type="date" value={v.date} onChange={(e) => set('date', e.target.value)} />

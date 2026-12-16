@@ -19,7 +19,7 @@ export default function Stats() {
   const total = (m: string, k: 'income' | 'expense') =>
     txns.filter((t) => t.kind === k && monthKey(t.date) === m).reduce((a, t) => a + myShare(t), 0)
 
-  const rows = months.map((m) => ({ m, name: `${Number(m.slice(5))}/${m.slice(2, 4)}`, Thu: total(m, 'income'), Chi: total(m, 'expense') }))
+  const rows = months.map((m) => ({ m, name: `T${Number(m.slice(5))}`, full: monthLabel(m), Thu: total(m, 'income'), Chi: total(m, 'expense') }))
   const sumIn = rows.reduce((a, r) => a + r.Thu, 0)
   const sumOut = rows.reduce((a, r) => a + r.Chi, 0)
 
@@ -44,7 +44,7 @@ export default function Stats() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
               <XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => yen(Number(v))} contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10 }} />
+              <Tooltip labelFormatter={(_, p) => p?.[0]?.payload?.full ?? ''} formatter={(v) => yen(Number(v))} contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10 }} />
               <Legend />
               <Bar dataKey="Thu" fill="#0f9d74" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Chi" fill="#f97316" radius={[4, 4, 0, 0]} />
@@ -55,20 +55,20 @@ export default function Stats() {
 
       <div className="card mt-3" style={{ overflow: 'hidden' }}>
         <div className="flex p-3 text-xs muted" style={{ borderBottom: '1px solid var(--line)' }}>
-          <div style={{ flex: 1 }}>Tháng</div><div style={{ flex: 1, textAlign: 'right' }}>Thu</div>
+          <div style={{ flex: 1.3 }}>Tháng</div><div style={{ flex: 1, textAlign: 'right' }}>Thu</div>
           <div style={{ flex: 1, textAlign: 'right' }}>Chi</div><div style={{ flex: 1, textAlign: 'right' }}>Còn lại</div>
         </div>
         {[...rows].reverse().map((r) => (
           <button key={r.m} onClick={() => setSel(r.m)} className="w-full flex p-3 text-sm bg-transparent border-0 cursor-pointer text-left"
             style={{ color: 'inherit', borderBottom: '1px solid var(--line)', background: sel === r.m ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'transparent' }}>
-            <div style={{ flex: 1 }}>{r.name}</div>
+            <div style={{ flex: 1.3 }}>{r.full}</div>
             <div style={{ flex: 1, textAlign: 'right' }} className="good">{yen(r.Thu)}</div>
             <div style={{ flex: 1, textAlign: 'right' }}>{yen(r.Chi)}</div>
             <div style={{ flex: 1, textAlign: 'right' }} className={r.Thu - r.Chi < 0 ? 'bad' : ''}><b>{yen(r.Thu - r.Chi)}</b></div>
           </button>
         ))}
         <div className="flex p-3 text-sm font-bold">
-          <div style={{ flex: 1 }}>Tổng</div><div style={{ flex: 1, textAlign: 'right' }}>{yen(sumIn)}</div>
+          <div style={{ flex: 1.3 }}>Tổng</div><div style={{ flex: 1, textAlign: 'right' }}>{yen(sumIn)}</div>
           <div style={{ flex: 1, textAlign: 'right' }}>{yen(sumOut)}</div><div style={{ flex: 1, textAlign: 'right' }}>{yen(sumIn - sumOut)}</div>
         </div>
       </div>

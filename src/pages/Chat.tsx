@@ -6,6 +6,7 @@ import { parseInput, type Draft } from '../lib/parser'
 import { acceptProposal, addProposals, rejectProposal } from '../lib/proposals'
 import { speechSupported, useSpeech } from '../lib/speech'
 import { shrinkImage } from '../lib/image'
+import { buildHabits } from '../lib/habits'
 import { dayLabel, today, yen } from '../lib/util'
 import { DraftEditor } from '../components/DraftEditor'
 
@@ -32,6 +33,8 @@ export default function Chat() {
   const cats = (useLiveQuery(() => db.categories.toArray(), []) ?? []).filter((c) => !c.deleted)
   const people = useLiveQuery(() => db.people.toArray(), []) ?? []
   const proposals = useLiveQuery(() => db.proposals.toArray(), []) ?? []
+  const allTxns = useLiveQuery(() => db.txns.toArray(), []) ?? []
+  const allEvents = useLiveQuery(() => db.events.toArray(), []) ?? []
   const pmap = useMemo(() => new Map(proposals.map((p) => [p.id, p])), [proposals])
   const catMap = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats])
   const shownIds = new Set(msgs.flatMap((m) => m.proposalIds ?? []))
@@ -39,7 +42,7 @@ export default function Chat() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.length, proposals.length])
 
-  const ctx = () => ({ today: today(), cats, people })
+  const ctx = () => ({ today: today(), cats, people, habits: buildHabits(allTxns, allEvents, cats) })
   const push = (m: Omit<Msg, 'id'>) => setMsgs((x) => [...x, { ...m, id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()) }])
 
   const process = async (input: string, image?: { base64: string; mime: string; preview: string }) => {

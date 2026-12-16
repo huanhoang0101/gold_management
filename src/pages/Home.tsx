@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { db, balances, myShare } from '../db'
 import { eventsOn } from '../lib/recurrence'
-import { addMonths, monthKey, today, yen } from '../lib/util'
+import { addMonths, monthKey, monthLabel, today, yen } from '../lib/util'
 
 export default function Home() {
   const txns = (useLiveQuery(() => db.txns.toArray(), []) ?? []).filter((t) => !t.deleted)
@@ -23,7 +23,7 @@ export default function Home() {
     () =>
       Array.from({ length: 6 }, (_, i) => {
         const m = addMonths(cur, i - 5)
-        return { name: `${Number(m.slice(5))}/${m.slice(2, 4)}`, Thu: sum(m, 'income'), Chi: sum(m, 'expense') }
+        return { name: `T${Number(m.slice(5))}`, full: monthLabel(m), Thu: sum(m, 'income'), Chi: sum(m, 'expense') }
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [txns, cur],
@@ -81,7 +81,7 @@ export default function Home() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
               <XAxis dataKey="name" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fill: 'var(--muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => yen(Number(v))} contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10 }} />
+              <Tooltip labelFormatter={(_, p) => p?.[0]?.payload?.full ?? ''} formatter={(v) => yen(Number(v))} contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10 }} />
               <Bar dataKey="Thu" fill="#0f9d74" radius={[4, 4, 0, 0]} />
               <Bar dataKey="Chi" fill="#f97316" radius={[4, 4, 0, 0]} />
             </BarChart>

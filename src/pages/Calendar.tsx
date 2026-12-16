@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, upsert, softDelete, type EventItem, type Category } from '../db'
-import { Sheet, MonthNav, ColorPicker } from '../components/Sheet'
+import { Sheet, MonthNav, ColorPicker, COLOR_CHOICES } from '../components/Sheet'
 import { eventsOn } from '../lib/recurrence'
 import { addDays, addMonths, dayLabel, monthKey, monthLabel, parseYmd, today, ymd, WEEKDAY_SHORT } from '../lib/util'
 
@@ -110,6 +110,13 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
 
   const cat = cats.find((c) => c.id === categoryId)
 
+  const addType = async () => {
+    const name = prompt('Tên loại lịch trình mới (ví dụ: Gym, Học thêm, Khám bệnh)')?.trim()
+    if (!name) return
+    const color = COLOR_CHOICES[Math.floor(Math.random() * COLOR_CHOICES.length)]
+    setCategoryId(await upsert(db.categories, { name, kind: 'event', color, icon: '📌' }))
+  }
+
   const save = async () => {
     if (!title.trim()) return setError('Nhập tên lịch trình.')
     if (!allDay && endTime < startTime) return setError('Giờ kết thúc phải sau giờ bắt đầu.')
@@ -144,7 +151,9 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
         {cats.map((c) => (
           <button key={c.id} className={`chip ${categoryId === c.id ? 'on' : ''}`} onClick={() => setCategoryId(c.id)}>{c.icon} {c.name}</button>
         ))}
+        <button className="chip" onClick={addType}>+ Loại mới</button>
       </div>
+      <div className="muted text-xs mt-1">Đổi tên, đổi màu hoặc xóa loại: Cài đặt → Danh mục → Lịch trình.</div>
 
       <label className="label">Màu riêng (không chọn = dùng màu của loại)</label>
       <div className="flex items-center gap-3">

@@ -111,6 +111,7 @@ export async function aiParse(
     weekday: WEEKDAY_SHORT[parseYmd(ctx.today).getDay()],
     categories: { income: names('income'), expense: names('expense'), event: names('event') },
     people: ctx.people.filter((p: Person) => !p.deleted).map((p) => p.name),
+    examples: ctx.habits?.examples ?? [],
   }
   const { data, error } = await supabase.functions.invoke('parse', { body })
   if (error) {
