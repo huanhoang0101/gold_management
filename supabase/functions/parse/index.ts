@@ -116,8 +116,9 @@ Deno.serve(async (req) => {
   })
   if (res.status === 429) return json({ error: 'quota' }, 429)
   if (!res.ok) {
-    console.error('gemini error', res.status, (await res.text()).slice(0, 500))
-    return json({ error: 'upstream' }, 502)
+    const detail = (await res.text()).slice(0, 300)
+    console.error('gemini error', res.status, detail)
+    return json({ error: 'upstream', status: res.status, detail }, 502)
   }
   const out = await res.json()
   const raw = out?.candidates?.[0]?.content?.parts?.[0]?.text
