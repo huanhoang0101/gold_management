@@ -116,10 +116,17 @@ export async function aiParse(
   if (error) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const res = (error as any).context as Response | undefined
-    const status = res?.status
+    const status = typeof res?.status === 'number' ? res.status : undefined
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let body: any = null
+    try { body = await res?.clone().json() } catch { /* không có nội dung JSON */ }
     if (status === 401) throw new AiError('Phiên đăng nhập hết hạn, hãy đăng nhập lại.', 'login')
-    if (status === 429) throw new AiError('Đã hết lượt AI hôm nay.', 'quota')
-    throw new AiError('Không gọi được AI.', 'failed')
+    if (status === 429 || body?.error === 'quota') throw new AiError('Đã hết lượt AI (hôm nay hoặc của Gemini).', 'quota')
+    if (status === 404) throw new AiError('Chưa deploy hàm "parse" trên Supabase (lỗi 404).', 'failed')
+    if (body?.error === 'server-not-configured') throw new AiError('Hàm parse chưa có secret GEMINI_API_KEY trên Supabase.', 'failed')
+    if (body?.error === 'upstream') throw new AiError(`Gemini báo lỗi ${body.status ?? ''}: ${body.detail ?? 'không rõ'}`, 'failed')
+    if (status === undefined) throw new AiError('Không kết nối được hàm parse (mạng, hoặc hàm chưa được deploy).', 'failed')
+    throw new AiError(`Không gọi được AI (mã ${status}${body?.error ? `, ${body.error}` : ''}).`, 'failed')
   }
   const drafts = itemsToDrafts((data as { items?: AiItem[] })?.items ?? [], ctx)
   if (!drafts.length) throw new AiError('AI không tìm thấy khoản chi hay lịch trình nào.', 'failed')
