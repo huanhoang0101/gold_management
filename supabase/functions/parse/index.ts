@@ -124,18 +124,18 @@ Deno.serve(async (req) => {
   const cand = out?.candidates?.[0]
   // gộp mọi phần chữ (bỏ phần "suy nghĩ"), gỡ dấu ``` nếu model bọc JSON
   // deno-lint-ignore no-explicit-any
-  const text: string = (cand?.content?.parts ?? []).filter((p: any) => typeof p.text === 'string' && !p.thought).map((p: any) => p.text).join('')
-  const cleaned = text.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
+  const outText: string = (cand?.content?.parts ?? []).filter((p: any) => typeof p.text === 'string' && !p.thought).map((p: any) => p.text).join('')
+  const cleaned = outText.replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim()
   try {
     const parsed = JSON.parse(cleaned)
     return json({ items: Array.isArray(parsed.items) ? parsed.items : [] })
   } catch {
-    console.error('bad model output', cand?.finishReason, text.slice(0, 300))
+    console.error('bad model output', cand?.finishReason, outText.slice(0, 300))
     return json({
       error: 'bad-model-output',
       finishReason: cand?.finishReason ?? null,
       blockReason: out?.promptFeedback?.blockReason ?? null,
-      snippet: text.slice(0, 200),
+      snippet: outText.slice(0, 200),
     }, 502)
   }
 })
