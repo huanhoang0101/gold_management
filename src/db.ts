@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { Draft } from './lib/parser'
 
 export type Kind = 'income' | 'expense' | 'event'
 
@@ -66,6 +67,15 @@ export interface Setting {
   value: unknown
 }
 
+// Thẻ đề xuất từ chat: chỉ lưu thật vào dữ liệu khi người dùng bấm Chấp nhận.
+export interface Proposal {
+  id: string
+  status: 'pending' | 'accepted' | 'rejected'
+  createdAt: number
+  source: string // câu người dùng đã nhập
+  draft: Draft
+}
+
 class AppDB extends Dexie {
   categories!: Table<Category, string>
   people!: Table<Person, string>
@@ -73,17 +83,20 @@ class AppDB extends Dexie {
   settlements!: Table<Settlement, string>
   events!: Table<EventItem, string>
   settings!: Table<Setting, string>
+  proposals!: Table<Proposal, string>
 
   constructor() {
     super('chi-tieu-lich')
-    this.version(1).stores({
+    const v1 = {
       categories: 'id, kind, synced, updatedAt',
       people: 'id, synced, updatedAt',
       txns: 'id, date, categoryId, synced, updatedAt',
       settlements: 'id, personId, synced, updatedAt',
       events: 'id, date, categoryId, synced, updatedAt',
       settings: 'key',
-    })
+    }
+    this.version(1).stores(v1)
+    this.version(2).stores({ ...v1, proposals: 'id, status, createdAt' })
   }
 }
 
@@ -128,7 +141,15 @@ const DEFAULT_CATEGORIES: Omit<Category, keyof Base>[] = [
 /** Chạy lần đầu: tạo sẵn các danh mục mặc định (người dùng sửa/xóa/thêm tùy ý). */
 export async function seedIfEmpty() {
   if ((await db.categories.count()) > 0) return
-  for (const c of DEFAULT_CATEGORIES) await upsert(db.categories, c)
+  // id cố định: nhiều thiết bị cùng tạo danh mục mặc định sẽ trùng id, không bị nhân đôi khi đồng bộ
+  // updatedAt = 0 và synced = 1: bản mặc định không tự đẩy lên cloud và luôn thua bản đã có trên cloud.
+  // Chỉ khi người dùng sửa thì mới thành bản mới và được đồng bộ.
+  await db.categories.bulkPut(DEFAULT_CATEGORIES.map((c, i) => ({ ...c, id: `default-${i}`, updatedAt: 0, deleted: 0 as const, synced: 1 as const })))
+}
+
+/** Xóa toàn bộ dữ liệu người dùng trên máy (dùng khi đổi tài khoản). */
+export async function wipeUserData() {
+  await Promise.all([db.categories, db.people, db.txns, db.settlements, db.events, db.proposals].map((t) => t.clear()))
 }
 
 /** Số bản ghi chưa đồng bộ lên cloud. */

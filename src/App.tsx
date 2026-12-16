@@ -5,11 +5,16 @@ import Home from './pages/Home'
 import Transactions from './pages/Transactions'
 import CalendarPage from './pages/Calendar'
 import Settings from './pages/Settings'
+import Chat from './pages/Chat'
+import Stats from './pages/Stats'
+import { useAutoSync } from './lib/sync'
 
 const TABS = [
   { id: 'home', label: 'Tổng quan', icon: '📊' },
+  { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'txn', label: 'Giao dịch', icon: '💴' },
   { id: 'cal', label: 'Lịch', icon: '📅' },
+  { id: 'stat', label: 'Thống kê', icon: '📈' },
   { id: 'set', label: 'Cài đặt', icon: '⚙️' },
 ] as const
 
@@ -18,6 +23,7 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const theme = useTheme()
   useApplyTheme(theme)
+  useAutoSync()
 
   useEffect(() => {
     seedIfEmpty().then(() => setReady(true))
@@ -28,8 +34,10 @@ export default function App() {
   return (
     <div style={{ maxWidth: 560, margin: '0 auto' }}>
       {tab === 'home' && <Home />}
+      {tab === 'chat' && <Chat />}
       {tab === 'txn' && <Transactions />}
       {tab === 'cal' && <CalendarPage />}
+      {tab === 'stat' && <Stats />}
       {tab === 'set' && <Settings />}
       <nav className="nav">
         {TABS.map((t) => (
