@@ -1,6 +1,7 @@
 // Parser nội bộ (không cần mạng): hiểu các câu nhập nhanh tiếng Việt / tiếng Anh đơn giản.
 // Khi có mạng, app ưu tiên AI thật (xem ai.ts); parser này là phương án dự phòng.
 import type { Category, Person, Repeat } from '../db'
+import type { Habits } from './habits'
 import { addDays, parseYmd, pad, ymd } from './util'
 
 export interface TxnDraft {
@@ -33,6 +34,19 @@ export interface ParseContext {
   today: string
   cats: Category[]
   people: Person[]
+  habits?: Habits // thói quen học từ lịch sử của người dùng (xem habits.ts)
+}
+
+/** Danh mục theo thói quen: cụm từ đã lưu xuất hiện nguyên vẹn trong câu (cụm dài ưu tiên). */
+function habitCategory(list: [string, string][] | undefined, f: string, cats: Category[]): Category | undefined {
+  for (const [key, id] of list ?? []) {
+    const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`).test(f)) {
+      const c = cats.find((x) => x.id === id && !x.deleted)
+      if (c) return c
+    }
+  }
+  return undefined
 }
 
 /** Bỏ dấu tiếng Việt, chữ thường, GIỮ NGUYÊN độ dài chuỗi (để cắt khớp với chuỗi gốc). */
@@ -286,6 +300,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string): Draft 
       mark(seg, a, seg.orig.length)
     }
     const cat =
+      habitCategory(ctx.habits?.event, f, ctx.cats) ??
       findCat(ctx.cats, 'event', f, hasAny(f, ['school', 'hoc', 'lop', 'class']) ? ['hoc'] : workWord ? ['lam them'] : isEventWord ? ['hen'] : ['khac']) ??
       ctx.cats.find((c) => c.kind === 'event' && !c.deleted)
     let date = dt.date
@@ -326,7 +341,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string): Draft 
   const catKeys = kind === 'income'
     ? [workWord ? 'lam them' : hasAny(f, ['luong', 'salary']) ? 'luong' : 'khac']
     : EXPENSE_KEYS.filter(([words]) => hasAny(f, words)).map(([, key]) => key)
-  const cat = findCat(ctx.cats, kind, f, [...catKeys, kind === 'income' ? 'khac' : 'chi khac']) ?? ctx.cats.find((c) => c.kind === kind && !c.deleted)
+  const cat = habitCategory(ctx.habits?.[kind], f, ctx.cats) ?? findCat(ctx.cats, kind, f, [...catKeys, kind === 'income' ? 'khac' : 'chi khac']) ?? ctx.cats.find((c) => c.kind === kind && !c.deleted)
 
   if (splitMatch && people.length) {
     const first = people[0]
