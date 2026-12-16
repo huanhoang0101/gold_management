@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, upsert, softDelete, pendingCount, type Category, type Kind } from '../db'
 import { ColorPicker, Sheet } from '../components/Sheet'
 import { ACCENTS, BACKGROUNDS, saveTheme, useTheme } from '../lib/theme'
+import { supabase, cloudConfigured } from '../lib/supabase'
+import { syncNow } from '../lib/sync'
 
 const KIND_LABEL: Record<Kind, string> = { income: 'Thu nhập', expense: 'Chi tiêu', event: 'Lịch trình' }
 
@@ -12,21 +14,12 @@ export default function Settings() {
   const [editing, setEditing] = useState<Category | 'new' | null>(null)
   const cats = (useLiveQuery(() => db.categories.toArray(), []) ?? []).filter((c) => !c.deleted)
   const people = (useLiveQuery(() => db.people.toArray(), []) ?? []).filter((p) => !p.deleted)
-  const pending = useLiveQuery(() => pendingCount(), [cats.length, people.length]) ?? 0
-  const [online, setOnline] = useState(navigator.onLine)
-  window.ononline = () => setOnline(true)
-  window.onoffline = () => setOnline(false)
 
   return (
     <div className="p-4 pb-28">
       <h1 className="text-xl font-bold m-0">Cài đặt</h1>
 
-      <div className="card p-3 mt-3">
-        <div className="font-semibold">Tài khoản & đồng bộ</div>
-        <div className="muted text-sm mt-1">
-          Chưa đăng nhập (sẽ có ở giai đoạn 3). Mạng: {online ? 'đang online' : 'đang offline'}. Dữ liệu đang lưu trên máy: {pending} mục chờ đồng bộ.
-        </div>
-      </div>
+      <AccountCard />
 
       <div className="card p-3 mt-3">
         <div className="font-semibold mb-2">Giao diện</div>
@@ -119,5 +112,93 @@ function CategoryForm({ cat, kind, onClose }: { cat: Category | null; kind: Kind
         <button className="btn flex-1" onClick={save}>Lưu</button>
       </div>
     </Sheet>
+  )
+}
+
+function AccountCard() {
+  const pending = useLiveQuery(() => pendingCount(), []) ?? 0
+  const lastSync = useLiveQuery(async () => (await db.settings.get('lastSync'))?.value as number | undefined, [])
+  const [online, setOnline] = useState(navigator.onLine)
+  const [email, setEmail] = useState<string | null>(null)
+  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [em, setEm] = useState('')
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off) }
+  }, [])
+
+  useEffect(() => {
+    if (!supabase) return
+    supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email ?? null))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setEmail(s?.user.email ?? null))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const submit = async () => {
+    if (!supabase) return
+    setBusy(true)
+    setMsg('')
+    const { data, error } = mode === 'in'
+      ? await supabase.auth.signInWithPassword({ email: em.trim(), password: pw })
+      : await supabase.auth.signUp({ email: em.trim(), password: pw })
+    setBusy(false)
+    if (error) setMsg(error.message)
+    else if (mode === 'up' && !data.session) setMsg('Đã đăng ký. Hãy mở email để xác nhận rồi quay lại đăng nhập.')
+  }
+
+  const logout = async () => {
+    if (pending > 0 && !confirm(`Còn ${pending} mục chưa đồng bộ. Đăng xuất vẫn giữ dữ liệu trên máy nhưng chưa lên cloud. Tiếp tục?`)) return
+    await supabase?.auth.signOut()
+  }
+
+  const manual = async () => {
+    setBusy(true)
+    const r = await syncNow()
+    setMsg(r.message + (r.ok ? ` (đẩy ${r.pushed}, kéo ${r.pulled})` : ''))
+    setBusy(false)
+  }
+
+  return (
+    <div className="card p-3 mt-3">
+      <div className="font-semibold">Tài khoản & đồng bộ</div>
+      <div className="muted text-sm mt-1">
+        Mạng: {online ? 'online' : 'offline'} · Chờ đồng bộ: {pending} mục
+        {lastSync ? ` · Lần cuối: ${new Date(lastSync).toLocaleString('vi-VN')}` : ''}
+      </div>
+      {!cloudConfigured && (
+        <div className="text-sm mt-2">Chưa cấu hình Supabase (xem README). App vẫn dùng bình thường, dữ liệu chỉ lưu trên máy này.</div>
+      )}
+      {cloudConfigured && email && (
+        <>
+          <div className="mt-2 text-sm">Đang đăng nhập: <b>{email}</b></div>
+          <div className="flex gap-2 mt-3">
+            <button className="btn small" onClick={manual} disabled={busy || !online}>Đồng bộ ngay</button>
+            <button className="btn small ghost" onClick={logout}>Đăng xuất</button>
+          </div>
+        </>
+      )}
+      {cloudConfigured && !email && (
+        <>
+          <div className="flex gap-2 mt-3">
+            <button className={`chip ${mode === 'in' ? 'on' : ''}`} onClick={() => setMode('in')}>Đăng nhập</button>
+            <button className={`chip ${mode === 'up' ? 'on' : ''}`} onClick={() => setMode('up')}>Đăng ký</button>
+          </div>
+          <label className="label">Email</label>
+          <input className="input" type="email" autoComplete="email" value={em} onChange={(e) => setEm(e.target.value)} />
+          <label className="label">Mật khẩu (ít nhất 6 ký tự)</label>
+          <input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <button className="btn w-full mt-3" onClick={submit} disabled={busy || !em || pw.length < 6 || !online}>{mode === 'in' ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
+          {!online && <div className="muted text-xs mt-1">Cần có mạng để đăng nhập.</div>}
+        </>
+      )}
+      {msg && <div className="text-sm mt-2">{msg}</div>}
+    </div>
   )
 }
