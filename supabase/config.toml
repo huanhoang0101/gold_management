@@ -1,0 +1,6 @@
+project_id = "mleocildyzugnokbjpqs"
+
+# Hàm tự kiểm tra người dùng đăng nhập bằng auth.getUser() (xem functions/parse/index.ts),
+# nên tắt kiểm tra JWT ở cổng để không chặn nhầm yêu cầu preflight CORS.
+[functions.parse]
+verify_jwt = false

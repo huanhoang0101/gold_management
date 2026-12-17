@@ -30,6 +30,11 @@ Chưa cấu hình Supabase thì app vẫn chạy đầy đủ offline (chỉ ch�
 
 Lưu ý quyền riêng tư: gói miễn phí của Google có thể dùng nội dung gửi lên để cải thiện sản phẩm. Câu chat và ảnh bill/thời khóa biểu sẽ đi qua Google khi dùng AI. Không muốn thì không đăng nhập / không cấu hình AI, app dùng parser nội bộ.
 
+### Tự deploy hàm `parse` (không cần dán code nữa)
+1. Supabase → Account (góc phải trên) → **Access Tokens** → tạo token. Không gửi token này cho ai.
+2. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**: tên `SUPABASE_ACCESS_TOKEN`, giá trị là token vừa tạo.
+3. Từ đó mỗi lần merge vào `main` có đổi file trong `supabase/functions`, GitHub tự deploy (xem tab **Actions**). Chạy tay: Actions → Deploy Supabase functions → Run workflow.
+
 ## Cloudflare Pages
 - Build command: `npm run build`, output directory: `dist`
 - Settings → Environment variables (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (xem `.env.example`)
