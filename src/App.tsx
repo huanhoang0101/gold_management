@@ -8,6 +8,7 @@ import Settings from './pages/Settings'
 import Chat from './pages/Chat'
 import Stats from './pages/Stats'
 import { useAutoSync } from './lib/sync'
+import { useInbox } from './lib/friends'
 
 const TABS = [
   { id: 'home', label: 'Tổng quan', icon: '📊' },
@@ -24,6 +25,7 @@ export default function App() {
   const theme = useTheme()
   useApplyTheme(theme)
   useAutoSync()
+  const { incoming } = useInbox()
 
   useEffect(() => {
     seedIfEmpty().then(() => setReady(true))
@@ -43,6 +45,7 @@ export default function App() {
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
             <span className="ic">{t.icon}</span>
+            {t.id === 'txn' && incoming.length > 0 && <span className="badge">{incoming.length}</span>}
             {t.label}
           </button>
         ))}

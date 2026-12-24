@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { Table } from 'dexie'
 import { db, pendingCount, wipeUserData, type Base } from '../db'
 import { supabase } from './supabase'
+import { runFriendsCycle } from './friends'
 
 type AnyTable = Table<Base & Record<string, unknown>, string>
 const TABLES: [string, () => AnyTable][] = [
@@ -29,6 +30,7 @@ export async function adoptUser(userId: string): Promise<'same' | 'new' | 'switc
   if (prev === userId) return 'same'
   if (prev) await wipeUserData()
   await db.settings.where('key').startsWith('cursor:').delete()
+  await db.settings.bulkDelete(['profile', 'friendsEnabled', 'friendsError'])
   await setSetting('syncUserId', userId)
   return prev ? 'switched' : 'new'
 }
@@ -95,6 +97,7 @@ export function syncNow(): Promise<SyncResult> {
       let pushed = 0
       for (const [name, get] of TABLES) pulled += await pullTable(name, get(), user.id) // kéo trước để xử lý xung đột
       for (const [name, get] of TABLES) pushed += await pushTable(name, get(), user.id)
+      await runFriendsCycle() // chia tiền với bạn bè; lỗi ở đây không làm hỏng đồng bộ chính
       await setSetting('lastSync', Date.now())
       return { ok: true, message: 'Đã đồng bộ.', pushed, pulled }
     } catch (e) {

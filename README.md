@@ -7,6 +7,7 @@ Offline-first: mọi thao tác ghi vào máy trước (IndexedDB), có mạng v�
 - Chat nhập liệu (gõ, nói tiếng Việt, chụp/chọn ảnh bill hoặc thời khóa biểu) → thẻ đề xuất → **Chấp nhận / Sửa / Từ chối** mới lưu thật
 - AI thật (Gemini qua Supabase Edge Function); offline hoặc hết lượt thì tự dùng parser nội bộ (chỉ cho chữ, ảnh cần AI)
 - Chia tiền với bạn (người trả + phần từng người), tính nợ, nút "Đã thanh toán"
+- Bạn bè thật: kết bạn bằng mã mời; chia tiền thì bạn bè nhận yêu cầu và phải Chấp nhận; báo "đã thanh toán" thì bên kia xác nhận
 - Lịch tháng, màu riêng từng sự kiện, địa điểm, ghi chú, lặp hàng ngày/tuần hoặc không lặp
 - Thống kê thu/chi theo tháng và theo danh mục
 - Đăng ký / đăng nhập, đồng bộ nhiều thiết bị
@@ -30,6 +31,19 @@ Chưa cấu hình Supabase thì app vẫn chạy đầy đủ offline (chỉ ch�
 
 Lưu ý quyền riêng tư: gói miễn phí của Google có thể dùng nội dung gửi lên để cải thiện sản phẩm. Câu chat và ảnh bill/thời khóa biểu sẽ đi qua Google khi dùng AI. Không muốn thì không đăng nhập / không cấu hình AI, app dùng parser nội bộ.
 
+### Bật tính năng bạn bè (một lần)
+Supabase → SQL Editor → dán toàn bộ `supabase/friends.sql` → Run (chạy sau `schema.sql`; chạy lại vẫn an toàn).
+Chưa chạy file này thì app vẫn dùng bình thường, chỉ chưa kết bạn được.
+
+Cách dùng: Giao dịch → **👥 Bạn bè** → gửi mã mời cho bạn, hoặc nhập mã của bạn. Cả hai cần có tài khoản và đăng nhập.
+- Chỉ **người trả tiền** gửi yêu cầu chia tiền. Người nhận bấm **Chấp nhận** thì khoản đó mới vào chi tiêu của họ; **Từ chối** thì không.
+- Với bạn đã kết nối, nợ chỉ tính phần bạn đó đã chấp nhận (khoản đang chờ hiện riêng), để hai bên luôn khớp số.
+- Người chưa kết bạn vẫn chỉ là **ghi chú** nợ trên máy bạn, không gửi gì đi.
+- **Đã thanh toán** với bạn đã kết nối: một bên báo, bên kia **Xác nhận** thì nợ mới về 0.
+- Khoản đã gửi yêu cầu thì không đổi được số tiền/cách chia; khoản bạn đã chấp nhận thì không xóa được. Cần mạng để gửi, trả lời và hủy yêu cầu.
+- Các khoản ghi chú từ trước khi kết bạn vẫn chỉ nằm trên máy bạn, bạn bè không thấy.
+- Bạn bè chỉ thấy nội dung từng yêu cầu bạn gửi, không bao giờ thấy chi tiêu hay lịch khác của bạn.
+
 ### Tự deploy hàm `parse` (không cần dán code nữa)
 1. Supabase → Account (góc phải trên) → **Access Tokens** → tạo token. Không gửi token này cho ai.
 2. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**: tên `SUPABASE_ACCESS_TOKEN`, giá trị là token vừa tạo.
@@ -49,4 +63,4 @@ Mọi bản ghi có `id` (UUID), `updatedAt`, `deleted` (xóa mềm), `synced`. 
 Danh mục mặc định có id cố định `default-N` và không tự đẩy lên cloud cho đến khi bạn sửa.
 
 ## Chưa làm
-Nhóm thật với bạn bè (mỗi người một tài khoản), thông báo nhắc lịch, quên mật khẩu, sửa riêng một lần của sự kiện lặp.
+Thông báo nhắc lịch (và thông báo khi có yêu cầu bạn bè mới, hiện chỉ thấy khi mở app), quên mật khẩu, sửa riêng một lần của sự kiện lặp.

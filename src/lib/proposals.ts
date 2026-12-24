@@ -1,4 +1,5 @@
 import { db, uid, upsert, type Person, type Proposal } from '../db'
+import { prepareSplitRequests } from './friends'
 import { fold, type Draft, type EventDraft, type TxnDraft } from './parser'
 
 export async function addProposals(drafts: Draft[], source: string): Promise<string[]> {
@@ -28,9 +29,10 @@ async function saveTxn(d: TxnDraft) {
   const paidBy = await resolvePerson(d.paidBy || 'me', cache)
   const shares: Record<string, number> = {}
   for (const [name, amt] of Object.entries(d.shares ?? {})) shares[await resolvePerson(name, cache)] = Math.round(amt)
-  await upsert(db.txns, {
+  const id = await upsert(db.txns, {
     kind: d.kind, amount: Math.round(d.amount), categoryId: d.categoryId, date: d.date, note: d.note, paidBy, shares,
   })
+  await prepareSplitRequests(id)
 }
 
 async function saveEvent(d: EventDraft) {

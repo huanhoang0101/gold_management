@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, upsert, softDelete, myShare, balances, type Txn, type Category, type Person } from '../db'
+import { db, upsert, softDelete, myShare, balances, pendingAmounts, type Txn, type Category, type Person } from '../db'
 import { Sheet, MonthNav } from '../components/Sheet'
+import { FriendsSheet } from '../components/FriendsSheet'
+import { cancelSplitRequests, friendlyError, prepareSplitRequests, requestSettle, useInbox } from '../lib/friends'
 import { addMonths, dayLabel, monthKey, monthLabel, today, toInt, yen } from '../lib/util'
 
 export default function Transactions() {
   const [month, setMonth] = useState(monthKey(today()))
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all')
   const [editing, setEditing] = useState<Txn | 'new' | null>(null)
+  const [friendsOpen, setFriendsOpen] = useState(false)
+  const inbox = useInbox()
 
   const cats = useLiveQuery(() => db.categories.toArray(), []) ?? []
   const people = useLiveQuery(() => db.people.toArray(), []) ?? []
@@ -23,21 +27,36 @@ export default function Transactions() {
 
   const bal = balances(live, settlements.filter((s) => !s.deleted))
   const debts = Object.entries(bal).filter(([id, v]) => v !== 0 && peopleMap.has(id))
+  const pend = Object.entries(pendingAmounts(live)).filter(([id, v]) => v > 0 && peopleMap.has(id))
+  const settling = (personId: string) => inbox.outgoingSettle.some((r) => r.toUser === peopleMap.get(personId)?.linkedUserId)
 
   const groups = new Map<string, Txn[]>()
   for (const t of list) groups.set(t.date, [...(groups.get(t.date) ?? []), t])
 
   const settle = async (personId: string, amount: number) => {
-    const name = peopleMap.get(personId)?.name ?? ''
+    const person = peopleMap.get(personId)
+    const name = person?.name ?? ''
+    if (person?.linkedUserId) {
+      if (!navigator.onLine) return alert('Cần có mạng để báo thanh toán cho bạn bè.')
+      const what = amount > 0 ? `${name} đã trả bạn` : `bạn đã trả ${name}`
+      if (!confirm(`Báo ${what} ${yen(Math.abs(amount))}? ${name} cần xác nhận thì nợ mới về 0.`)) return
+      try { await requestSettle(personId, amount) } catch (e) { alert(friendlyError(e)) }
+      return
+    }
     if (!confirm(`Xác nhận đã thanh toán ${yen(Math.abs(amount))} với ${name}?`)) return
     await upsert(db.settlements, { personId, amount, date: today() })
   }
 
   return (
     <div className="p-4 pb-32">
-      <h1 className="text-xl font-bold m-0">Giao dịch</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold m-0">Giao dịch</h1>
+        <button className="btn ghost small" onClick={() => setFriendsOpen(true)}>
+          👥 Bạn bè{inbox.incoming.length > 0 && <span className="badge" style={{ position: 'static', marginLeft: 4 }}>{inbox.incoming.length}</span>}
+        </button>
+      </div>
 
-      {debts.length > 0 && (
+      {(debts.length > 0 || pend.length > 0) && (
         <div className="card p-3 mt-3">
           <div className="font-semibold mb-1">Chia tiền với bạn bè</div>
           {debts.map(([id, v]) => (
@@ -49,8 +68,13 @@ export default function Transactions() {
                   <>Bạn nợ <b>{peopleMap.get(id)?.name}</b> <b className="bad">{yen(-v)}</b></>
                 )}
               </div>
-              <button className="btn small ghost" onClick={() => settle(id, v)}>Đã thanh toán</button>
+              {settling(id)
+                ? <span className="muted text-xs">⏳ chờ {peopleMap.get(id)?.name} xác nhận</span>
+                : <button className="btn small ghost" onClick={() => settle(id, v)}>Đã thanh toán</button>}
             </div>
+          ))}
+          {pend.map(([id, v]) => (
+            <div key={`p-${id}`} className="muted text-sm py-1">⏳ {peopleMap.get(id)?.name}: chờ xác nhận {yen(v)} (chưa tính vào nợ)</div>
           ))}
         </div>
       )}
@@ -89,7 +113,18 @@ export default function Transactions() {
                       {t.kind === 'expense' && others.length > 0 && (
                         <> · {t.paidBy === 'me' ? 'bạn trả' : `${peopleMap.get(t.paidBy)?.name ?? '?'} trả`} tổng {yen(t.amount)}</>
                       )}
+
                     </div>
+                    {(t.splitReq || t.requestId) && (
+                      <div className="muted text-xs">
+                        {Object.entries(t.splitReq ?? {}).map(([pid, r]) => (
+                          <span key={pid} style={{ marginRight: 8 }}>
+                            {r.status === 'accepted' ? '✓ đã xác nhận' : r.status === 'rejected' ? '✕ từ chối' : r.status === 'cancelled' ? '⊘ đã hủy' : '⏳ chờ'} {peopleMap.get(pid)?.name}
+                          </span>
+                        ))}
+                        {t.requestId && 'theo yêu cầu của bạn bè'}
+                      </div>
+                    )}
                   </div>
                   <div className={`font-bold ${t.kind === 'income' ? 'good' : ''}`}>
                     {t.kind === 'income' ? '+' : '-'}{yen(mine)}
@@ -102,6 +137,7 @@ export default function Transactions() {
       ))}
 
       <button className="fab" onClick={() => setEditing('new')} aria-label="Thêm giao dịch">+</button>
+      {friendsOpen && <FriendsSheet onClose={() => setFriendsOpen(false)} />}
       {editing && <TxnForm txn={editing === 'new' ? null : editing} cats={cats.filter((c) => !c.deleted)} people={people.filter((p) => !p.deleted)} onClose={() => setEditing(null)} />}
     </div>
   )
@@ -168,18 +204,30 @@ export function TxnForm({ txn, cats, people, onClose }: { txn: Txn | null; cats:
       finalShares = Object.fromEntries(entries)
       finalPaidBy = paidBy
     }
-    await upsert(db.txns, {
+    const active = Object.values(txn?.splitReq ?? {}).some((r) => r.status === 'unsent' || r.status === 'pending' || r.status === 'accepted')
+    const norm = (o: Record<string, number>) => JSON.stringify(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
+    if (txn && active && (kind !== txn.kind || total !== txn.amount || finalPaidBy !== txn.paidBy || norm(finalShares) !== norm(txn.shares ?? {})))
+      return setError('Khoản này đã gửi yêu cầu chia tiền cho bạn bè nên không đổi được số tiền, người trả hay cách chia. Bạn vẫn sửa được ngày, ghi chú và danh mục.')
+    const id = await upsert(db.txns, {
       id: txn?.id, kind, amount: total, categoryId: cat.id, date, note: note.trim(),
-      paidBy: finalPaidBy, shares: finalShares,
+      paidBy: finalPaidBy, shares: finalShares, splitReq: txn?.splitReq, requestId: txn?.requestId,
     })
+    await prepareSplitRequests(id)
     onClose()
   }
 
   const remove = async () => {
-    if (txn && confirm('Xóa giao dịch này?')) {
-      await softDelete(db.txns, txn.id)
-      onClose()
+    if (!txn) return
+    const rs = Object.values(txn.splitReq ?? {})
+    if (rs.some((r) => r.status === 'accepted'))
+      return alert('Bạn bè đã chấp nhận khoản này nên không xóa được. Hãy nhờ họ xóa khoản của họ, rồi ghi khoản điều chỉnh nếu cần.')
+    if (!confirm('Xóa giao dịch này?')) return
+    if (rs.some((r) => r.status === 'pending')) {
+      if (!navigator.onLine) return alert('Khoản này có yêu cầu đang chờ bạn bè. Cần có mạng để hủy yêu cầu trước khi xóa.')
+      try { await cancelSplitRequests(txn.id) } catch (e) { return alert(friendlyError(e)) }
     }
+    await softDelete(db.txns, txn.id)
+    onClose()
   }
 
   return (
