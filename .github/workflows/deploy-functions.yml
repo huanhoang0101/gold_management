@@ -20,6 +20,6 @@ jobs:
         with:
           version: latest
       - name: Deploy parse
-        run: supabase functions deploy parse --project-ref mleocildyzugnokbjpqs
+        run: supabase functions deploy parse --project-ref mleocildyzugnokbjpqs --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
