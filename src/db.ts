@@ -24,6 +24,13 @@ export interface Person extends Base {
   linkedUserId?: string // dành cho nhóm thật (cách B) ở giai đoạn sau
 }
 
+/** Trạng thái yêu cầu chia tiền đã/đang gửi cho một người bạn đã kết nối (xem friends.ts). */
+export interface SplitReq {
+  id: string
+  amount: number // phần đã yêu cầu; dùng để không tự gửi lại khi bị từ chối mà số tiền không đổi
+  status: 'unsent' | 'pending' | 'accepted' | 'rejected' | 'cancelled'
+}
+
 export interface Txn extends Base {
   kind: 'income' | 'expense'
   amount: number // tổng số tiền thực trả (yên, số nguyên)
@@ -32,6 +39,8 @@ export interface Txn extends Base {
   note: string
   paidBy: string // 'me' hoặc id của Person
   shares: Record<string, number> // phần của từng người: { me: 700, <personId>: 700 }
+  splitReq?: Record<string, SplitReq> // theo personId, chỉ có khi người đó là bạn đã kết nối
+  requestId?: string // khoản này được tạo khi tôi chấp nhận yêu cầu chia tiền của bạn
 }
 
 // amount > 0: người đó trả lại tôi; amount < 0: tôi trả lại người đó
@@ -39,6 +48,7 @@ export interface Settlement extends Base {
   personId: string
   amount: number
   date: string
+  requestId?: string // tạo từ một yêu cầu "đã thanh toán" đã được xác nhận
 }
 
 export interface Repeat {
@@ -67,6 +77,20 @@ export interface Setting {
   value: unknown
 }
 
+// Bản sao trên máy của các yêu cầu chia tiền / báo thanh toán (nguồn thật nằm trên Supabase).
+export interface InboxRow {
+  id: string
+  fromUser: string
+  toUser: string
+  kind: 'split' | 'settle'
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  payload: Record<string, any>
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
+  createdAt: number
+  updatedAt: number
+  applied: 0 | 1 // đã áp dụng vào dữ liệu trên máy này chưa
+}
+
 // Thẻ đề xuất từ chat: chỉ lưu thật vào dữ liệu khi người dùng bấm Chấp nhận.
 export interface Proposal {
   id: string
@@ -84,6 +108,7 @@ class AppDB extends Dexie {
   events!: Table<EventItem, string>
   settings!: Table<Setting, string>
   proposals!: Table<Proposal, string>
+  inbox!: Table<InboxRow, string>
 
   constructor() {
     super('chi-tieu-lich')
@@ -97,6 +122,7 @@ class AppDB extends Dexie {
     }
     this.version(1).stores(v1)
     this.version(2).stores({ ...v1, proposals: 'id, status, createdAt' })
+    this.version(3).stores({ ...v1, proposals: 'id, status, createdAt', inbox: 'id, status, updatedAt' })
   }
 }
 
@@ -149,7 +175,7 @@ export async function seedIfEmpty() {
 
 /** Xóa toàn bộ dữ liệu người dùng trên máy (dùng khi đổi tài khoản). */
 export async function wipeUserData() {
-  await Promise.all([db.categories, db.people, db.txns, db.settlements, db.events, db.proposals].map((t) => t.clear()))
+  await Promise.all([db.categories, db.people, db.txns, db.settlements, db.events, db.proposals, db.inbox].map((t) => t.clear()))
 }
 
 /** Số bản ghi chưa đồng bộ lên cloud. */
@@ -168,17 +194,36 @@ export function myShare(t: Txn): number {
   return t.paidBy === 'me' ? t.amount : 0
 }
 
-/** Số dư theo từng người: dương = họ đang nợ tôi, âm = tôi đang nợ họ. */
+/**
+ * Số dư theo từng người: dương = họ đang nợ tôi, âm = tôi đang nợ họ.
+ * Với bạn đã kết nối (có yêu cầu chia tiền), chỉ tính phần họ ĐÃ CHẤP NHẬN, để hai bên luôn khớp số.
+ * Khoản đang chờ xem pendingAmounts; khoản bị từ chối hoặc hủy không còn là nợ.
+ */
 export function balances(txns: Txn[], settlements: Settlement[]): Record<string, number> {
   const b: Record<string, number> = {}
   for (const t of txns) {
     if (t.kind !== 'expense' || !t.shares) continue
     if (t.paidBy === 'me') {
-      for (const [pid, amt] of Object.entries(t.shares)) if (pid !== 'me') b[pid] = (b[pid] ?? 0) + amt
+      for (const [pid, amt] of Object.entries(t.shares)) {
+        if (pid === 'me') continue
+        const rq = t.splitReq?.[pid]
+        if (rq && rq.status !== 'accepted') continue
+        b[pid] = (b[pid] ?? 0) + amt
+      }
     } else {
       b[t.paidBy] = (b[t.paidBy] ?? 0) - (t.shares.me ?? 0)
     }
   }
   for (const s of settlements) b[s.personId] = (b[s.personId] ?? 0) - s.amount
   return b
+}
+
+/** Tổng tiền đang chờ bạn bè xác nhận (chưa tính vào nợ), theo từng người. */
+export function pendingAmounts(txns: Txn[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const t of txns) {
+    for (const [pid, rq] of Object.entries(t.splitReq ?? {}))
+      if (rq.status === 'unsent' || rq.status === 'pending') out[pid] = (out[pid] ?? 0) + (t.shares?.[pid] ?? 0)
+  }
+  return out
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Proposal } from '../db'
 import { aiParse, aiReady, AiError } from '../lib/ai'
-import { parseInput, type Draft } from '../lib/parser'
+import { fold, parseInput, type Draft } from '../lib/parser'
 import { acceptProposal, addProposals, rejectProposal } from '../lib/proposals'
 import { speechSupported, useSpeech } from '../lib/speech'
 import { shrinkImage } from '../lib/image'
@@ -143,6 +143,14 @@ export default function Chat() {
               <div className="text-sm mt-2">
                 {d.paidBy === 'me' ? 'Bạn trả' : `${d.paidBy} trả`} {yen(d.amount)}. Phần của bạn {yen(d.shares.me ?? 0)}
                 {others.map(([n, a]) => <span key={n}> · {n} {yen(a)}</span>)}
+                {d.paidBy === 'me' && (
+                  <div className="muted text-xs mt-1">
+                    {others.map(([n]) => {
+                      const p = people.find((x) => !x.deleted && fold(x.name) === fold(n))
+                      return <div key={n}>{p?.linkedUserId ? `✉ ${n}: sẽ gửi yêu cầu xác nhận` : `📝 ${n}: chưa kết bạn, chỉ ghi chú trên máy bạn`}</div>
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </>
