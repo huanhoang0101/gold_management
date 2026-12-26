@@ -274,7 +274,32 @@ function findPeople(seg: Seg, known: Person[], allowLeading: boolean): { name: s
 const ME_RE = /^\s*(toi|minh|tui|tao|me|i)(?![a-z])/
 
 // ---------- Một đoạn ----------
-function parseOne(text: string, ctx: ParseContext, forcedActor?: string): Draft | null {
+const WORK_WORDS = ['lam them', 'parttime', 'part-time', 'part time', 'baito']
+
+/** Câu này là lịch trình, chi tiêu/thu nhập, hay cả hai? (chạy trên bản sao riêng của câu) */
+export function classify(text: string, ctx: ParseContext): ('event' | 'txn')[] {
+  const seg = makeSeg(text)
+  if (!seg.orig.trim()) return []
+  const f = seg.f
+  const rep = parseRepeat(seg)
+  const times = parseTimes(seg)
+  parseDate(seg, ctx.today)
+  const money = parseMoney(seg)
+  const eventSignal = hasAny(f, EVENT_WORDS) || hasAny(f, WORK_WORDS) || rep.repeat.freq !== 'none'
+  if (money) {
+    // vừa có hẹn/ca làm/lớp học kèm giờ, vừa có số tiền riêng → cả hai
+    if (eventSignal && (times.found || rep.repeat.freq !== 'none')) return ['event', 'txn']
+    // "trà sữa 700 lúc 3h": giờ chỉ là chi tiết của khoản chi
+    return ['txn']
+  }
+  if (times.found || eventSignal) return ['event']
+  // không tiền, không giờ, không từ khóa: nhờ thói quen đã học
+  const hit = (list?: [string, string][]) => (list ?? []).some(([k]) => new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(f))
+  if (hit(ctx.habits?.event)) return ['event']
+  return []
+}
+
+function parseOne(text: string, ctx: ParseContext, forcedActor?: string, mode?: 'event' | 'txn'): Draft | null {
   const seg = makeSeg(text)
   if (!seg.orig.trim()) return null
   const f = seg.f
@@ -288,7 +313,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string): Draft 
   const isIncomeWord = hasAny(f, INCOME_WORDS)
   const workWord = hasAny(f, ['lam them', 'parttime', 'part-time', 'part time', 'baito'])
 
-  const isEvent = times.found || rep.repeat.freq !== 'none' || (isEventWord && !money) || (workWord && !money)
+  const isEvent = mode ? mode === 'event' : times.found || rep.repeat.freq !== 'none' || (isEventWord && !money) || (workWord && !money)
 
   if (isEvent) {
     // địa điểm: "ở/tại/at X" đến hết câu
@@ -365,7 +390,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string): Draft 
     shares.me = money
   }
 
-  const note = rest(seg).replace(/^(chi|mua|an|tieu)\s+(?=\S)/i, (m) => m) || cat?.name || ''
+  const note = rest(seg).replace(/(^|\s)(lúc|luc|hết|het|mất|tốn|ton)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim() || cat?.name || ''
   return { type: 'txn', kind, amount: money, categoryId: cat?.id ?? '', date: dt.date, note, paidBy, shares }
 }
 
@@ -387,7 +412,7 @@ export function parseInput(text: string, ctx: ParseContext): Draft[] {
   const actors = parts.map(actorOf)
   const everyHasMoney = parts.every((p) => /\d/.test(p))
   if (parts.length >= 2 && everyHasMoney && actors.every(Boolean) && actors.includes('me') && new Set(actors).size === actors.length) {
-    const drafts = parts.map((p, i) => parseOne(p, ctx, actors[i]))
+    const drafts = parts.map((p, i) => parseOne(p, ctx, actors[i], 'txn'))
     if (drafts.every((d): d is TxnDraft => !!d && d.type === 'txn' && d.kind === 'expense')) {
       const ds = drafts as TxnDraft[]
       const shares: Record<string, number> = {}
@@ -399,5 +424,5 @@ export function parseInput(text: string, ctx: ParseContext): Draft[] {
     }
   }
 
-  return parts.map((p) => parseOne(p, ctx)).filter((d): d is Draft => !!d)
+  return parts.flatMap((p) => classify(p, ctx).map((m) => parseOne(p, ctx, undefined, m))).filter((d): d is Draft => !!d)
 }
