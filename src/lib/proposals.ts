@@ -30,7 +30,7 @@ async function saveTxn(d: TxnDraft) {
   const shares: Record<string, number> = {}
   for (const [name, amt] of Object.entries(d.shares ?? {})) shares[await resolvePerson(name, cache)] = Math.round(amt)
   const id = await upsert(db.txns, {
-    kind: d.kind, amount: Math.round(d.amount), categoryId: d.categoryId, date: d.date, note: d.note, paidBy, shares,
+    kind: d.kind, amount: Math.round(d.amount), categoryId: d.categoryId, date: d.date, note: d.note, paidBy, shares, groupId: d.groupId,
   })
   await prepareSplitRequests(id)
 }

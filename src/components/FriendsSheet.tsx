@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, upsert } from '../db'
+import { balances, db, myShare, upsert } from '../db'
 import { addFriendByCode, ensureProfile, friendlyError, respondToRequest, runFriendsCycle, useInbox } from '../lib/friends'
 import { cloudConfigured } from '../lib/supabase'
 import { dayLabel, yen } from '../lib/util'
@@ -21,6 +21,8 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
   const [gname, setGname] = useState('')
   const [gmembers, setGmembers] = useState<string[]>([])
   const [gedit, setGedit] = useState<string | null>(null)
+  const [gview, setGview] = useState<string | null>(null)
+  const allTxns = (useLiveQuery(() => db.txns.toArray(), []) ?? []).filter((t) => !t.deleted)
 
   const friends = people.filter((p) => p.linkedUserId)
   const notes = people.filter((p) => !p.linkedUserId)
@@ -135,10 +137,30 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
         {groups.map((g) => (
           <div key={g.id} className="py-1 flex items-center gap-2" style={{ borderTop: '1px solid var(--line)' }}>
             <div className="flex-1 text-sm"><b>{g.name}</b>: {g.memberIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean).join(', ') || '(trống)'}</div>
+            <button className="btn small ghost" onClick={() => setGview(gview === g.id ? null : g.id)}>Chi tiêu</button>
             <button className="btn small ghost" onClick={() => { setGedit(g.id); setGname(g.name); setGmembers(g.memberIds) }}>Sửa</button>
             <button className="btn small ghost" onClick={() => softDelete(db.groups, g.id)}>Xóa</button>
           </div>
         ))}
+        {gview && (() => {
+          const g = groups.find((x) => x.id === gview)
+          const ts = allTxns.filter((t) => t.groupId === gview && t.kind === 'expense')
+          if (!g) return null
+          const total = ts.reduce((a, t) => a + t.amount, 0)
+          const mine = ts.reduce((a, t) => a + myShare(t), 0)
+          const paid = ts.filter((t) => t.paidBy === 'me').reduce((a, t) => a + t.amount, 0)
+          const bal = Object.entries(balances(ts, [])).filter(([, v]) => v !== 0)
+          return (
+            <div className="p-2 my-2 text-sm" style={{ background: 'var(--bg)', borderRadius: 8 }}>
+              <div className="font-semibold">{g.name}: {ts.length} khoản</div>
+              <div>Cả nhóm đã chi: <b>{yen(total)}</b></div>
+              <div>Phần của riêng tôi: <b>{yen(mine)}</b> <span className="muted">(đã tính vào chi tiêu cá nhân)</span></div>
+              <div>Tôi đã ứng: {yen(paid)}</div>
+              {bal.map(([id, v]) => <div key={id} className="muted">{people.find((p) => p.id === id)?.name ?? '?'} {v > 0 ? 'nợ tôi' : 'tôi nợ'} {yen(Math.abs(v))}</div>)}
+              {ts.length === 0 && <div className="muted">Chưa có khoản nào. Gắn nhóm khi thêm giao dịch, hoặc nói tên nhóm trong chat.</div>}
+            </div>
+          )
+        })()}
         {people.length === 0 ? <div className="muted text-sm">Cần có ít nhất một người (bạn bè hoặc ghi chú) để lập nhóm.</div> : (
           <>
             <label className="label">{gedit ? 'Sửa nhóm' : 'Nhóm mới'}</label>

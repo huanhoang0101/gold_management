@@ -12,6 +12,8 @@ export default function Transactions() {
   const [editing, setEditing] = useState<Txn | 'new' | null>(null)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const inbox = useInbox()
+  const groupRows = useLiveQuery(() => db.groups.toArray(), []) ?? []
+  const groupName = useMemo(() => new Map(groupRows.filter((g) => !g.deleted).map((g) => [g.id, g.name])), [groupRows])
 
   const cats = useLiveQuery(() => db.categories.toArray(), []) ?? []
   const people = useLiveQuery(() => db.people.toArray(), []) ?? []
@@ -110,6 +112,7 @@ export default function Transactions() {
                     <div className="font-medium truncate">{t.note || c?.name || 'Không tên'}</div>
                     <div className="muted text-xs truncate">
                       {c?.name}
+                      {t.groupId && groupName.get(t.groupId) && <> · 👥 {groupName.get(t.groupId)}</>}
                       {t.kind === 'expense' && others.length > 0 && (
                         <> · {t.paidBy === 'me' ? 'bạn trả' : `${peopleMap.get(t.paidBy)?.name ?? '?'} trả`} tổng {yen(t.amount)}</>
                       )}
@@ -144,6 +147,8 @@ export default function Transactions() {
 }
 
 export function TxnForm({ txn, cats, people, onClose }: { txn: Txn | null; cats: Category[]; people: Person[]; onClose: () => void }) {
+  const groups = (useLiveQuery(() => db.groups.toArray(), []) ?? []).filter((g) => !g.deleted)
+  const [groupId, setGroupId] = useState(txn?.groupId ?? '')
   const [kind, setKind] = useState<'income' | 'expense'>(txn?.kind ?? 'expense')
   const [amount, setAmount] = useState(txn ? String(txn.amount) : '')
   const [date, setDate] = useState(txn?.date ?? today())
@@ -210,7 +215,7 @@ export function TxnForm({ txn, cats, people, onClose }: { txn: Txn | null; cats:
       return setError('Khoản này đã gửi yêu cầu chia tiền cho bạn bè nên không đổi được số tiền, người trả hay cách chia. Bạn vẫn sửa được ngày, ghi chú và danh mục.')
     const id = await upsert(db.txns, {
       id: txn?.id, kind, amount: total, categoryId: cat.id, date, note: note.trim(),
-      paidBy: finalPaidBy, shares: finalShares, splitReq: txn?.splitReq, requestId: txn?.requestId,
+      paidBy: finalPaidBy, shares: finalShares, splitReq: txn?.splitReq, requestId: txn?.requestId, groupId: groupId || undefined,
     })
     await prepareSplitRequests(id)
     onClose()
@@ -251,6 +256,16 @@ export function TxnForm({ txn, cats, people, onClose }: { txn: Txn | null; cats:
 
       <label className="label">Ngày</label>
       <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+
+      {groups.length > 0 && (
+        <>
+          <label className="label">Nhóm / chuyến đi (vẫn tính vào chi tiêu cá nhân)</label>
+          <select className="input" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">Không thuộc nhóm</option>
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </>
+      )}
 
       <label className="label">Ghi chú</label>
       <input className="input" placeholder="Trà sữa, bún bò..." value={note} onChange={(e) => setNote(e.target.value)} />
