@@ -13,6 +13,7 @@ export interface TxnDraft {
   note: string
   paidBy: string // 'me' hoặc TÊN người (được đổi thành id khi chấp nhận)
   shares: Record<string, number> // key: 'me' hoặc TÊN người
+  groupId?: string
 }
 
 export interface EventDraft {
@@ -34,7 +35,7 @@ export interface ParseContext {
   today: string
   cats: Category[]
   people: Person[]
-  groups?: { name: string; members: string[] }[] // nhóm đã lập: tên nhóm + tên các thành viên
+  groups?: { id?: string; name: string; members: string[] }[] // nhóm đã lập: tên nhóm + tên các thành viên
   habits?: Habits // thói quen học từ lịch sử của người dùng (xem habits.ts)
 }
 
@@ -354,6 +355,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string, mode?: 
 
   let people: { name: string; start: number; end: number }[] = []
   let groupMembers: string[] | undefined
+  let groupId: string | undefined
   if (kind === 'expense') {
     // tên nhóm trong câu → chia cho tất cả thành viên
     const g = (ctx.groups ?? []).filter((x) => x.members.length).sort((a, b) => b.name.length - a.name.length)
@@ -363,6 +365,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string, mode?: 
       const a = g.m.index + g.m[1].length
       mark(seg, a, a + g.m[2].length)
       groupMembers = g.x.members
+      groupId = g.x.id
       people = g.x.members.map((n) => ({ name: n, start: 0, end: 0 }))
     } else people = findPeople(seg, ctx.people, !!splitMatch || !!forcedActor)
   }
@@ -404,7 +407,7 @@ function parseOne(text: string, ctx: ParseContext, forcedActor?: string, mode?: 
   }
 
   const note = rest(seg).replace(/(^|\s)(lúc|luc|hết|het|mất|tốn|ton|nhóm|nhom)(?=\s|$)/gi, ' ').replace(/\s+/g, ' ').trim() || cat?.name || ''
-  return { type: 'txn', kind, amount: money, categoryId: cat?.id ?? '', date: dt.date, note, paidBy, shares }
+  return { type: 'txn', kind, amount: money, categoryId: cat?.id ?? '', date: dt.date, note, paidBy, shares, groupId }
 }
 
 // ---------- Cả câu nhập ----------

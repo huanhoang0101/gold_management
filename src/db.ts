@@ -46,6 +46,7 @@ export interface Txn extends Base {
   paidBy: string // 'me' hoặc id của Person
   shares: Record<string, number> // phần của từng người: { me: 700, <personId>: 700 }
   splitReq?: Record<string, SplitReq> // theo personId, chỉ có khi người đó là bạn đã kết nối
+  groupId?: string // thuộc nhóm / chuyến đi nào (vẫn tính vào chi tiêu cá nhân theo phần của tôi)
   requestId?: string // khoản này được tạo khi tôi chấp nhận yêu cầu chia tiền của bạn
 }
 
