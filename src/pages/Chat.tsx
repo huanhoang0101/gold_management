@@ -42,6 +42,21 @@ export default function Chat() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs.length, proposals.length])
 
+  /** AI/parser đoán sai loại: đổi giữa chi tiêu và lịch trình rồi mở thẻ để chỉnh. */
+  const switchType = async (p: Proposal) => {
+    const d = p.draft
+    let nd: Draft
+    if (d.type === 'txn') {
+      const c = cats.find((x) => x.kind === 'event')
+      nd = { type: 'event', title: d.note || catMap.get(d.categoryId)?.name || 'Lịch trình', categoryId: c?.id ?? '', date: d.date, allDay: true, startTime: '09:00', endTime: '10:00', location: '', note: '', repeat: { freq: 'none', interval: 1, weekdays: [] } }
+    } else {
+      const c = cats.find((x) => x.kind === 'expense')
+      nd = { type: 'txn', kind: 'expense', amount: 0, categoryId: c?.id ?? '', date: d.date, note: d.title, paidBy: 'me', shares: { me: 0 } }
+    }
+    await db.proposals.update(p.id, { draft: nd })
+    setEditing({ ...p, draft: nd })
+  }
+
   const ctx = () => ({ today: today(), cats, people, habits: buildHabits(allTxns, allEvents, cats) })
   const push = (m: Omit<Msg, 'id'>) => setMsgs((x) => [...x, { ...m, id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()) }])
 
@@ -168,6 +183,7 @@ export default function Chat() {
         <div className="flex gap-2 mt-3">
           <button className="btn small" onClick={() => accept(p)}>Chấp nhận</button>
           <button className="btn small ghost" onClick={() => setEditing(p)}>Sửa</button>
+          <button className="btn small ghost" onClick={() => switchType(p)}>{p.draft.type === 'txn' ? '→ Lịch' : '→ Chi tiêu'}</button>
           <button className="btn small ghost" onClick={() => rejectProposal(p.id)}>Từ chối</button>
         </div>
       </div>

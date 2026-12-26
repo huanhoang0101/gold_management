@@ -60,6 +60,12 @@ Quy tắc:
   Danh mục thu: ${b.categories.income.join(' | ')}
   Danh mục chi: ${b.categories.expense.join(' | ')}
   Danh mục lịch: ${b.categories.event.join(' | ')}
+- PHÂN BIỆT type (quan trọng nhất, làm trước khi điền các trường khác):
+  * Có SỐ TIỀN gắn với mua/trả/ăn/uống/nhận/lương/thưởng → "txn". Giờ đi kèm khoản chi ("trà sữa 700 lúc 3h", "ăn trưa 900 12h") chỉ là chi tiết, KHÔNG tạo event.
+  * Hẹn/họp/gặp/lớp học/ca làm/thi/deadline/khám bệnh/chuyến bay/sinh nhật/việc cần làm, có ngày hoặc giờ, không có số tiền → "event". Không nêu giờ ("mai đi khám") → event allDay=true.
+  * "làm thêm 17h-22h" là event; "làm thêm nhận 6000" hoặc "lương 10000" là txn income.
+  * Một câu có cả lịch hẹn lẫn một số tiền riêng ("hẹn Hana 12h ăn trưa, hết 1500") → trả CẢ HAI: một event và một txn.
+  * Không có tiền, không có giờ nhưng là việc/hoạt động theo lịch ("tập tạ ngày mai") → event. Không chắc chắn hoàn toàn thì chọn theo ví dụ người dùng bên dưới, nếu không có thì ưu tiên: có số tiền → txn, còn lại → event.
 - type "event": lịch trình. "date" là ngày đầu tiên. Có giờ thì allDay=false, startTime/endTime dạng HH:mm (24h). Không có giờ thì allDay=true. "location" là địa điểm nếu có.
 - Lịch lặp: repeatFreq "daily" hoặc "weekly"; repeatWeekdays dùng 0 = Chủ nhật, 1 = Thứ hai ... 6 = Thứ bảy. Thời khóa biểu trong ảnh: mỗi môn/tiết là một event lặp hàng tuần đúng thứ và giờ. Không nói lặp thì repeatFreq "none".
 - Ngày tương đối ("ngày mai", "thứ 6", "tuần sau") phải đổi ra ngày cụ thể từ hôm nay. Không nói ngày thì dùng hôm nay.
