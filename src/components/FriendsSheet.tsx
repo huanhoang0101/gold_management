@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
+import { db, upsert } from '../db'
 import { addFriendByCode, ensureProfile, friendlyError, respondToRequest, runFriendsCycle, useInbox } from '../lib/friends'
 import { cloudConfigured } from '../lib/supabase'
 import { dayLabel, yen } from '../lib/util'
+import { softDelete } from '../db'
 import { Sheet } from './Sheet'
 
 export function FriendsSheet({ onClose }: { onClose: () => void }) {
@@ -16,6 +17,10 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
   const [link, setLink] = useState('')
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const groups = (useLiveQuery(() => db.groups.toArray(), []) ?? []).filter((g) => !g.deleted)
+  const [gname, setGname] = useState('')
+  const [gmembers, setGmembers] = useState<string[]>([])
+  const [gedit, setGedit] = useState<string | null>(null)
 
   const friends = people.filter((p) => p.linkedUserId)
   const notes = people.filter((p) => !p.linkedUserId)
@@ -121,6 +126,40 @@ export function FriendsSheet({ onClose }: { onClose: () => void }) {
           <div className="muted text-xs mt-3">
             Chỉ ghi chú (chưa kết bạn, chỉ bạn thấy): {notes.map((p) => p.name).join(', ')}
           </div>
+        )}
+      </div>
+
+      <div className="card p-3 mb-3">
+        <div className="font-semibold mb-1">Nhóm ({groups.length})</div>
+        <div className="muted text-xs mb-2">Nói tên nhóm trong chat, vd "nhóm Đi chơi trà sữa 2100", để chia đều cho cả nhóm. Mỗi bạn đã kết nối sẽ nhận yêu cầu riêng.</div>
+        {groups.map((g) => (
+          <div key={g.id} className="py-1 flex items-center gap-2" style={{ borderTop: '1px solid var(--line)' }}>
+            <div className="flex-1 text-sm"><b>{g.name}</b>: {g.memberIds.map((id) => people.find((p) => p.id === id)?.name).filter(Boolean).join(', ') || '(trống)'}</div>
+            <button className="btn small ghost" onClick={() => { setGedit(g.id); setGname(g.name); setGmembers(g.memberIds) }}>Sửa</button>
+            <button className="btn small ghost" onClick={() => softDelete(db.groups, g.id)}>Xóa</button>
+          </div>
+        ))}
+        {people.length === 0 ? <div className="muted text-sm">Cần có ít nhất một người (bạn bè hoặc ghi chú) để lập nhóm.</div> : (
+          <>
+            <label className="label">{gedit ? 'Sửa nhóm' : 'Nhóm mới'}</label>
+            <input className="input" placeholder="Tên nhóm" maxLength={30} value={gname} onChange={(e) => setGname(e.target.value)} />
+            <div className="flex flex-wrap gap-2 mt-2">
+              {people.map((p) => (
+                <button key={p.id} className={gmembers.includes(p.id) ? 'btn small' : 'btn small ghost'}
+                  onClick={() => setGmembers((m) => (m.includes(p.id) ? m.filter((x) => x !== p.id) : [...m, p.id]))}>
+                  {p.linkedUserId ? '✓ ' : ''}{p.name}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 mt-3">
+              <button className="btn small flex-1" disabled={!gname.trim() || !gmembers.length}
+                onClick={async () => {
+                  await upsert(db.groups, { ...(gedit ? { id: gedit } : {}), name: gname.trim(), memberIds: gmembers })
+                  setGname(''); setGmembers([]); setGedit(null)
+                }}>{gedit ? 'Lưu nhóm' : 'Tạo nhóm'}</button>
+              {gedit && <button className="btn small ghost" onClick={() => { setGname(''); setGmembers([]); setGedit(null) }}>Hủy</button>}
+            </div>
+          </>
         )}
       </div>
 

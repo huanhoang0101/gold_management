@@ -25,6 +25,12 @@ export interface Person extends Base {
 }
 
 /** Trạng thái yêu cầu chia tiền đã/đang gửi cho một người bạn đã kết nối (xem friends.ts). */
+/** Nhóm có tên gồm nhiều người (vd "Đi chơi"): nói tên nhóm trong câu để chia cho cả nhóm. */
+export interface Group extends Base {
+  name: string
+  memberIds: string[] // id của Person
+}
+
 export interface SplitReq {
   id: string
   amount: number // phần đã yêu cầu; dùng để không tự gửi lại khi bị từ chối mà số tiền không đổi
@@ -109,6 +115,7 @@ class AppDB extends Dexie {
   settings!: Table<Setting, string>
   proposals!: Table<Proposal, string>
   inbox!: Table<InboxRow, string>
+  groups!: Table<Group, string>
 
   constructor() {
     super('chi-tieu-lich')
@@ -123,6 +130,7 @@ class AppDB extends Dexie {
     this.version(1).stores(v1)
     this.version(2).stores({ ...v1, proposals: 'id, status, createdAt' })
     this.version(3).stores({ ...v1, proposals: 'id, status, createdAt', inbox: 'id, status, updatedAt' })
+    this.version(4).stores({ ...v1, proposals: 'id, status, createdAt', inbox: 'id, status, updatedAt', groups: 'id, synced, updatedAt' })
   }
 }
 
@@ -175,12 +183,12 @@ export async function seedIfEmpty() {
 
 /** Xóa toàn bộ dữ liệu người dùng trên máy (dùng khi đổi tài khoản). */
 export async function wipeUserData() {
-  await Promise.all([db.categories, db.people, db.txns, db.settlements, db.events, db.proposals, db.inbox].map((t) => t.clear()))
+  await Promise.all([db.categories, db.people, db.txns, db.settlements, db.events, db.proposals, db.inbox, db.groups].map((t) => t.clear()))
 }
 
 /** Số bản ghi chưa đồng bộ lên cloud. */
 export async function pendingCount() {
-  const tables = [db.categories, db.people, db.txns, db.settlements, db.events]
+  const tables = [db.categories, db.people, db.txns, db.settlements, db.events, db.groups]
   const counts = await Promise.all(tables.map((t) => t.where('synced').equals(0).count()))
   return counts.reduce((a, b) => a + b, 0)
 }

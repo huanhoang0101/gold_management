@@ -57,7 +57,9 @@ export default function Chat() {
     setEditing({ ...p, draft: nd })
   }
 
-  const ctx = () => ({ today: today(), cats, people, habits: buildHabits(allTxns, allEvents, cats) })
+  const groups = useLiveQuery(() => db.groups.toArray(), []) ?? []
+  const groupCtx = () => groups.filter((g) => !g.deleted).map((g) => ({ name: g.name, members: g.memberIds.map((id) => people.find((p) => p.id === id && !p.deleted)?.name).filter((n): n is string => !!n) }))
+  const ctx = () => ({ today: today(), cats, people, groups: groupCtx(), habits: buildHabits(allTxns, allEvents, cats) })
   const push = (m: Omit<Msg, 'id'>) => setMsgs((x) => [...x, { ...m, id: crypto.randomUUID?.() ?? String(Date.now() + Math.random()) }])
 
   const process = async (input: string, image?: { base64: string; mime: string; preview: string }) => {

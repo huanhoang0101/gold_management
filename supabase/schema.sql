@@ -5,7 +5,7 @@
 do $$
 declare t text;
 begin
-  foreach t in array array['categories','people','txns','settlements','events'] loop
+  foreach t in array array['categories','people','txns','settlements','events','groups'] loop
     execute format($f$
       create table if not exists public.%I (
         id text primary key,
@@ -33,7 +33,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['categories','people','txns','settlements','events'] loop
+  foreach t in array array['categories','people','txns','settlements','events','groups'] loop
     execute format('drop trigger if exists touch_%1$s on public.%1$I', t);
     execute format('create trigger touch_%1$s before insert or update on public.%1$I for each row execute function public.touch_server_ts()', t);
   end loop;
