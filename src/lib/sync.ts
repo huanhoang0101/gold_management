@@ -14,7 +14,12 @@ const TABLES: [string, () => AnyTable][] = [
   ['txns', () => db.txns as unknown as AnyTable],
   ['settlements', () => db.settlements as unknown as AnyTable],
   ['events', () => db.events as unknown as AnyTable],
+  ['groups', () => db.groups as unknown as AnyTable], // tùy chọn: bỏ qua lỗi nếu chưa chạy lại schema.sql
 ]
+const OPTIONAL = new Set(['groups'])
+const soft = async (name: string, fn: () => Promise<number>) => {
+  try { return await fn() } catch (e) { if (OPTIONAL.has(name)) return 0; throw e }
+}
 
 const getSetting = async <T,>(key: string) => (await db.settings.get(key))?.value as T | undefined
 const setSetting = (key: string, value: unknown) => db.settings.put({ key, value })
@@ -95,8 +100,8 @@ export function syncNow(): Promise<SyncResult> {
       await adoptUser(user.id)
       let pulled = 0
       let pushed = 0
-      for (const [name, get] of TABLES) pulled += await pullTable(name, get(), user.id) // kéo trước để xử lý xung đột
-      for (const [name, get] of TABLES) pushed += await pushTable(name, get(), user.id)
+      for (const [name, get] of TABLES) pulled += await soft(name, () => pullTable(name, get(), user.id)) // kéo trước để xử lý xung đột
+      for (const [name, get] of TABLES) pushed += await soft(name, () => pushTable(name, get(), user.id))
       await runFriendsCycle() // chia tiền với bạn bè; lỗi ở đây không làm hỏng đồng bộ chính
       await setSetting('lastSync', Date.now())
       return { ok: true, message: 'Đã đồng bộ.', pushed, pulled }
