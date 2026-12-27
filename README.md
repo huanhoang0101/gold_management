@@ -63,7 +63,7 @@ Mọi bản ghi có `id` (UUID), `updatedAt`, `deleted` (xóa mềm), `synced`. 
 Danh mục mặc định có id cố định `default-N` và không tự đẩy lên cloud cho đến khi bạn sửa.
 
 ## Chưa làm
-Thông báo đẩy khi có yêu cầu bạn bè mới (hiện chỉ thấy khi mở app), sửa riêng một lần của sự kiện lặp.
+Thông báo đẩy khi có yêu cầu bạn bè mới (hiện chỉ thấy khi mở app).
 
 ## Nhắc lịch (thông báo đẩy)
 

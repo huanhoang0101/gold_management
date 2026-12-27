@@ -10,6 +10,7 @@ export interface REvent {
   location?: string
   repeat?: { freq: 'none' | 'daily' | 'weekly'; interval: number; weekdays: number[]; until?: string }
   exceptions?: string[]
+  overrides?: Record<string, { title?: string; allDay?: boolean; startTime?: string; location?: string }>
   remind?: number | null // undefined/null: theo mặc định; < 0: tắt; >= 0: số phút báo trước
   deleted?: boolean | 0 | 1
 }
@@ -72,13 +73,14 @@ export function localToEpoch(date: string, hhmm: string, tz: string): number {
 export function dueReminders(events: REvent[], now: number, defaultLead: number, tz: string, windowMin = 10): Due[] {
   const today = localDate(now, tz)
   const out: Due[] = []
-  for (const ev of events) {
-    if (ev.deleted) continue
-    const lead = ev.remind == null ? defaultLead : ev.remind
+  for (const base of events) {
+    if (base.deleted) continue
+    const lead = base.remind == null ? defaultLead : base.remind
     if (lead < 0) continue
     for (let k = -1; k <= 4; k++) {
       const date = addD(today, k)
-      if (!occursOn(ev, date)) continue
+      if (!occursOn(base, date)) continue
+      const ev = { ...base, ...(base.overrides?.[date] ?? {}) } // chỉnh riêng một lần
       const startAt = localToEpoch(date, ev.allDay ? '00:00' : ev.startTime, tz)
       // cả ngày: báo lúc 8 giờ sáng (lùi thêm nguyên ngày nếu báo trước từ 1 ngày trở lên)
       const triggerAt = ev.allDay

@@ -19,8 +19,15 @@ export function occursOn(ev: EventItem, date: string): boolean {
   return weeks % interval === 0
 }
 
+/** Áp phần chỉnh riêng của ngày `date` (nếu có) lên sự kiện. */
+export function resolveOn(ev: EventItem, date: string): EventItem {
+  const o = ev.overrides?.[date]
+  return o ? { ...ev, ...o } : ev
+}
+
 export function eventsOn(events: EventItem[], date: string) {
   return events
     .filter((e) => occursOn(e, date))
+    .map((e) => resolveOn(e, date))
     .sort((a, b) => (a.allDay ? '' : a.startTime).localeCompare(b.allDay ? '' : b.startTime))
 }
