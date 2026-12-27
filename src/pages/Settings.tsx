@@ -143,6 +143,15 @@ function AccountCard() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  const forgot = async () => {
+    if (!supabase || !em.trim()) return setMsg('Nhập email của bạn ở ô trên rồi bấm lại.')
+    setBusy(true)
+    setMsg('')
+    const { error } = await supabase.auth.resetPasswordForEmail(em.trim(), { redirectTo: window.location.origin })
+    setBusy(false)
+    setMsg(error ? error.message : 'Nếu email này có tài khoản, mình đã gửi liên kết đặt lại mật khẩu. Mở email trên chính điện thoại này và bấm vào liên kết.')
+  }
+
   const submit = async () => {
     if (!supabase) return
     setBusy(true)
@@ -198,6 +207,7 @@ function AccountCard() {
           <input className="input" type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
           <button className="btn w-full mt-3" onClick={submit} disabled={busy || !em || pw.length < 6 || !online}>{mode === 'in' ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
           {!online && <div className="muted text-xs mt-1">Cần có mạng để đăng nhập.</div>}
+          {mode === 'in' && <button className="btn small ghost mt-2" onClick={forgot} disabled={busy || !online}>Quên mật khẩu?</button>}
         </>
       )}
       {msg && <div className="text-sm mt-2">{msg}</div>}

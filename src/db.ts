@@ -65,6 +65,16 @@ export interface Repeat {
   until?: string
 }
 
+/** Chỉnh riêng một lần của sự kiện lặp (các trường không nêu thì giữ như cả chuỗi). */
+export interface OccOverride {
+  title?: string
+  allDay?: boolean
+  startTime?: string
+  endTime?: string
+  location?: string
+  note?: string
+}
+
 export interface EventItem extends Base {
   title: string
   categoryId: string
@@ -77,6 +87,7 @@ export interface EventItem extends Base {
   note: string
   repeat: Repeat
   exceptions: string[] // các ngày đã xóa riêng một lần
+  overrides?: Record<string, OccOverride> // theo ngày YYYY-MM-DD
   remind?: number | null // báo trước bao nhiêu phút; trống = theo mặc định trong Cài đặt; -1 = không báo
 }
 

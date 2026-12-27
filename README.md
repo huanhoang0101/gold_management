@@ -24,7 +24,7 @@ Chưa cấu hình Supabase thì app vẫn chạy đầy đủ offline (chỉ ch�
 1. Supabase → **SQL Editor** → dán toàn bộ `supabase/schema.sql` → Run.
 2. **Project Settings → API**: copy `Project URL` và `anon` (publishable) key. **Không** dùng `service_role` ở phía app.
 3. **Authentication → Providers → Email**: bật. Nếu muốn đăng ký xong dùng ngay, tắt "Confirm email".
-4. **Authentication → URL Configuration**: đặt Site URL là địa chỉ app trên Cloudflare (ví dụ `https://ten-app.pages.dev`).
+4. **Authentication → URL Configuration**: đặt Site URL là địa chỉ app trên Cloudflare (ví dụ `https://ten-app.pages.dev`), và thêm cùng địa chỉ đó vào **Redirect URLs**. Cần cho liên kết "Quên mật khẩu" trong email mở lại đúng app.
 5. **AI**: lấy API key tại Google AI Studio (aistudio.google.com), rồi:
    - Edge Functions → **Secrets**: thêm `GEMINI_API_KEY`. Tùy chọn: `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`; xem trong AI Studio model nào đang có gói miễn phí và đổi nếu cần), `AI_DAILY_LIMIT` (mặc định 60 lượt/người/ngày).
    - Edge Functions → **Deploy a new function** tên `parse`, dán nội dung `supabase/functions/parse/index.ts`. (Hoặc dùng Supabase CLI: `supabase functions deploy parse`.)
@@ -63,7 +63,7 @@ Mọi bản ghi có `id` (UUID), `updatedAt`, `deleted` (xóa mềm), `synced`. 
 Danh mục mặc định có id cố định `default-N` và không tự đẩy lên cloud cho đến khi bạn sửa.
 
 ## Chưa làm
-Thông báo nhắc lịch (và thông báo khi có yêu cầu bạn bè mới, hiện chỉ thấy khi mở app), quên mật khẩu, sửa riêng một lần của sự kiện lặp.
+Thông báo đẩy khi có yêu cầu bạn bè mới (hiện chỉ thấy khi mở app).
 
 ## Nhắc lịch (thông báo đẩy)
 

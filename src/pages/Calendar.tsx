@@ -10,6 +10,8 @@ export default function CalendarPage() {
   const [month, setMonth] = useState(monthKey(today()))
   const [selected, setSelected] = useState(today())
   const [editing, setEditing] = useState<EventItem | 'new' | null>(null)
+  const [choose, setChoose] = useState<EventItem | null>(null) // sự kiện lặp: hỏi sửa một lần hay cả chuỗi
+  const [occ, setOcc] = useState<EventItem | null>(null)
 
   const cats = useLiveQuery(() => db.categories.toArray(), []) ?? []
   const events = (useLiveQuery(() => db.events.toArray(), []) ?? []).filter((e) => !e.deleted)
@@ -65,7 +67,7 @@ export default function CalendarPage() {
         {dayEvents.map((e) => (
           <button
             key={e.id}
-            onClick={() => setEditing(e)}
+            onClick={() => (e.repeat.freq !== 'none' ? setChoose(e) : setEditing(e))}
             className="card text-left p-3 cursor-pointer"
             style={{ color: 'inherit', borderLeft: `6px solid ${colorOf(e)}` }}
           >
@@ -81,6 +83,14 @@ export default function CalendarPage() {
       </div>
 
       <button className="fab" onClick={() => setEditing('new')} aria-label="Thêm lịch trình">+</button>
+      {choose && (
+        <Sheet title={choose.title} onClose={() => setChoose(null)}>
+          <div className="muted text-sm mb-3">Lịch này lặp lại. Bạn muốn sửa phần nào?</div>
+          <button className="btn w-full" onClick={() => { setOcc(choose); setChoose(null) }}>Chỉ lần này ({dayLabel(selected)})</button>
+          <button className="btn ghost w-full mt-2" onClick={() => { setEditing(events.find((x) => x.id === choose.id) ?? choose); setChoose(null) }}>Cả chuỗi lặp</button>
+        </Sheet>
+      )}
+      {occ && <OccForm ev={events.find((x) => x.id === occ.id) ?? occ} date={selected} onClose={() => setOcc(null)} />}
       {editing && (
         <EventForm
           ev={editing === 'new' ? null : editing}
@@ -90,6 +100,61 @@ export default function CalendarPage() {
         />
       )}
     </div>
+  )
+}
+
+/** Sửa riêng một lần của lịch lặp: không đụng tới các lần khác. */
+function OccForm({ ev, date, onClose }: { ev: EventItem; date: string; onClose: () => void }) {
+  const cur = { ...ev, ...(ev.overrides?.[date] ?? {}) }
+  const [title, setTitle] = useState(cur.title)
+  const [allDay, setAllDay] = useState(cur.allDay)
+  const [startTime, setStartTime] = useState(cur.startTime)
+  const [endTime, setEndTime] = useState(cur.endTime)
+  const [location, setLocation] = useState(cur.location)
+  const [note, setNote] = useState(cur.note)
+  const [error, setError] = useState('')
+  const hasOverride = !!ev.overrides?.[date]
+
+  const setOverrides = async (o: EventItem['overrides']) => { await upsert(db.events, { ...ev, overrides: o }); onClose() }
+  const save = async () => {
+    if (!title.trim()) return setError('Nhập tên lịch trình.')
+    if (!allDay && endTime < startTime) return setError('Giờ kết thúc phải sau giờ bắt đầu.')
+    await setOverrides({ ...(ev.overrides ?? {}), [date]: { title: title.trim(), allDay, startTime, endTime, location: location.trim(), note: note.trim() } })
+  }
+  const restore = async () => {
+    const { [date]: _drop, ...rest } = ev.overrides ?? {}
+    await setOverrides(Object.keys(rest).length ? rest : undefined)
+  }
+  const removeOne = async () => {
+    if (!confirm(`Chỉ xóa lần ngày ${dayLabel(date)}?`)) return
+    const { [date]: _drop, ...rest } = ev.overrides ?? {}
+    await upsert(db.events, { ...ev, exceptions: [...ev.exceptions, date], overrides: Object.keys(rest).length ? rest : undefined })
+    onClose()
+  }
+
+  return (
+    <Sheet title={`Chỉ lần ${dayLabel(date)}`} onClose={onClose}>
+      <div className="muted text-xs mb-1">Các lần khác của chuỗi giữ nguyên.</div>
+      <label className="label">Tên</label>
+      <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <label className="flex items-center gap-2 mt-3"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> Cả ngày</label>
+      {!allDay && (
+        <div className="flex gap-2">
+          <div className="flex-1"><label className="label">Bắt đầu</label><input className="input" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></div>
+          <div className="flex-1"><label className="label">Kết thúc</label><input className="input" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></div>
+        </div>
+      )}
+      <label className="label">Địa điểm</label>
+      <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
+      <label className="label">Ghi chú</label>
+      <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      {error && <div className="bad text-sm mt-2">{error}</div>}
+      <div className="flex gap-2 mt-4 flex-wrap">
+        <button className="btn ghost" onClick={removeOne}>Xóa lần này</button>
+        {hasOverride && <button className="btn ghost" onClick={restore}>Về như cả chuỗi</button>}
+        <button className="btn flex-1" onClick={save}>Lưu</button>
+      </div>
+    </Sheet>
   )
 }
 
@@ -128,6 +193,7 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
       startTime, endTime, location: location.trim(), note: note.trim(),
       repeat: { freq, interval: Math.max(1, interval), weekdays: freq === 'weekly' ? weekdays : [], until: until || undefined },
       exceptions: ev?.exceptions ?? [],
+      overrides: ev?.overrides,
       remind: remind === 'default' ? null : remind === 'off' ? -1 : Number(remind),
     })
     onClose()
