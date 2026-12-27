@@ -63,7 +63,7 @@ Mọi bản ghi có `id` (UUID), `updatedAt`, `deleted` (xóa mềm), `synced`. 
 Danh mục mặc định có id cố định `default-N` và không tự đẩy lên cloud cho đến khi bạn sửa.
 
 ## Chưa làm
-Thông báo đẩy khi có yêu cầu bạn bè mới (hiện chỉ thấy khi mở app).
+Không còn việc nào trong danh sách này.
 
 ## Nhắc lịch (thông báo đẩy)
 
@@ -76,3 +76,5 @@ Trong **Cài đặt → Nhắc lịch trình** bật nhắc và chọn báo trư
   3. Merge vào `main` để GitHub Action deploy hàm `notify` (hoặc deploy tay như hàm `parse`).
   4. Trong app (đã đăng nhập): Cài đặt → bật nhắc → **Gửi thử thông báo**.
   Khóa VAPID do hàm `notify` tự tạo và lưu trong database, bạn không phải dán khóa bí mật nào.
+
+Thông báo đẩy cũng báo khi bạn bè gửi yêu cầu chia tiền hoặc báo thanh toán (dùng chung công tắc Nhắc lịch trình trong Cài đặt).
