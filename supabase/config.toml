@@ -4,3 +4,7 @@ project_id = "mleocildyzugnokbjpqs"
 # nên tắt kiểm tra JWT ở cổng để không chặn nhầm yêu cầu preflight CORS.
 [functions.parse]
 verify_jwt = false
+
+# notify được cron của Supabase gọi (kèm x-cron-secret) và app gọi; tự kiểm tra bên trong.
+[functions.notify]
+verify_jwt = false

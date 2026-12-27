@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, upsert, softDelete, type EventItem, type Category } from '../db'
 import { Sheet, MonthNav, ColorPicker, COLOR_CHOICES } from '../components/Sheet'
 import { eventsOn } from '../lib/recurrence'
+import { LEAD_CHOICES } from '../lib/notify'
 import { addDays, addMonths, dayLabel, monthKey, monthLabel, parseYmd, today, ymd, WEEKDAY_SHORT } from '../lib/util'
 
 export default function CalendarPage() {
@@ -106,6 +107,8 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
   const [interval, setIntervalN] = useState(ev?.repeat.interval ?? 1)
   const [weekdays, setWeekdays] = useState<number[]>(ev?.repeat.weekdays ?? [])
   const [until, setUntil] = useState(ev?.repeat.until ?? '')
+  // 'default' = theo Cài đặt, 'off' = không nhắc, còn lại là số phút
+  const [remind, setRemind] = useState<string>(ev?.remind == null ? 'default' : ev.remind < 0 ? 'off' : String(ev.remind))
   const [error, setError] = useState('')
 
   const cat = cats.find((c) => c.id === categoryId)
@@ -125,6 +128,7 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
       startTime, endTime, location: location.trim(), note: note.trim(),
       repeat: { freq, interval: Math.max(1, interval), weekdays: freq === 'weekly' ? weekdays : [], until: until || undefined },
       exceptions: ev?.exceptions ?? [],
+      remind: remind === 'default' ? null : remind === 'off' ? -1 : Number(remind),
     })
     onClose()
   }
@@ -177,6 +181,13 @@ function EventForm({ ev, date, cats, onClose }: { ev: EventItem | null; date: st
       <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} />
       <label className="label">Ghi chú</label>
       <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+
+      <label className="label">Nhắc trước</label>
+      <select className="input" value={remind} onChange={(e) => setRemind(e.target.value)}>
+        <option value="default">Theo mặc định trong Cài đặt</option>
+        <option value="off">Không nhắc</option>
+        {LEAD_CHOICES.map(([v, n]) => <option key={v} value={String(v)}>{n}</option>)}
+      </select>
 
       <label className="label">Lặp lại</label>
       <div className="flex gap-2">

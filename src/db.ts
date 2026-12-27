@@ -77,6 +77,7 @@ export interface EventItem extends Base {
   note: string
   repeat: Repeat
   exceptions: string[] // các ngày đã xóa riêng một lần
+  remind?: number | null // báo trước bao nhiêu phút; trống = theo mặc định trong Cài đặt; -1 = không báo
 }
 
 export interface Setting {
