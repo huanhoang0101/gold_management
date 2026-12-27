@@ -58,6 +58,29 @@ async function push(sub: Sub, payload: unknown): Promise<'ok' | 'gone' | 'error'
   }
 }
 
+const yen = (n: number) => `¥${Math.round(Number(n) || 0).toLocaleString('en-US')}`
+
+/** Báo cho người nhận khi bạn bè gửi yêu cầu chia tiền / báo thanh toán (trong 30 phút gần đây, mỗi yêu cầu một lần). */
+async function runFriendRequests(byUser: Map<string, Sub[]>, now: number): Promise<number> {
+  const ids = [...byUser.keys()]
+  if (!ids.length) return 0
+  const since = new Date(now - 30 * 60000).toISOString()
+  const { data: reqs } = await admin.from('share_requests').select('id,to_user,kind,payload').in('to_user', ids).eq('status', 'pending').gt('created_at', since).limit(200)
+  let sent = 0
+  for (const r of (reqs ?? []) as { id: string; to_user: string; kind: string; payload: Record<string, unknown> }[]) {
+    const who = String(r.payload?.fromName || 'Bạn bè').slice(0, 40)
+    const msg = r.kind === 'split'
+      ? { title: `${who} gửi yêu cầu chia tiền`, body: `${yen(Number(r.payload.amount))} cho "${String(r.payload.note || r.payload.category || 'khoản chi').slice(0, 60)}"` }
+      : { title: `${who} báo thanh toán`, body: `${yen(Number(r.payload.amount))}, hãy mở app để xác nhận` }
+    for (const sub of byUser.get(r.to_user) ?? []) {
+      const { data: claimed } = await admin.from('push_sent').upsert({ sub_id: sub.id, key: `req:${r.id}` }, { onConflict: 'sub_id,key', ignoreDuplicates: true }).select()
+      if (!claimed?.length) continue
+      if ((await push(sub, { ...msg, tag: `req:${r.id}`, url: '/' })) === 'ok') sent++
+    }
+  }
+  return sent
+}
+
 async function runCron() {
   await setup()
   const now = Date.now()
@@ -78,6 +101,7 @@ async function runCron() {
       }
     }
   }
+  sent += await runFriendRequests(byUser, now)
   await admin.from('push_sent').delete().lt('sent_at', new Date(now - 3 * 86400000).toISOString())
   return sent
 }
