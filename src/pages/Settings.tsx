@@ -5,6 +5,7 @@ import { ColorPicker, Sheet } from '../components/Sheet'
 import { ACCENTS, BACKGROUNDS, saveTheme, useTheme } from '../lib/theme'
 import { supabase, cloudConfigured } from '../lib/supabase'
 import { syncNow } from '../lib/sync'
+import { applyRemind, LEAD_CHOICES, leadLabel, testRemind, useRemind } from '../lib/notify'
 
 const KIND_LABEL: Record<Kind, string> = { income: 'Thu nhập', expense: 'Chi tiêu', event: 'Lịch trình' }
 
@@ -20,6 +21,7 @@ export default function Settings() {
       <h1 className="text-xl font-bold m-0">Cài đặt</h1>
 
       <AccountCard />
+      <RemindCard />
 
       <div className="card p-3 mt-3">
         <div className="font-semibold mb-2">Giao diện</div>
@@ -199,6 +201,42 @@ function AccountCard() {
         </>
       )}
       {msg && <div className="text-sm mt-2">{msg}</div>}
+    </div>
+  )
+}
+
+function RemindCard() {
+  const r = useRemind()
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [custom, setCustom] = useState('')
+  const isPreset = LEAD_CHOICES.some(([v]) => v === r.lead)
+  const run = async (fn: () => Promise<string>) => { setBusy(true); setMsg(''); try { setMsg(await fn()) } catch (e) { setMsg((e as Error).message) } setBusy(false) }
+  return (
+    <div className="card p-3 mt-3">
+      <div className="flex items-center gap-2">
+        <div className="font-semibold flex-1">Nhắc lịch trình</div>
+        <button className={`chip ${r.enabled ? 'on' : ''}`} disabled={busy} onClick={() => run(() => applyRemind({ ...r, enabled: !r.enabled }))}>{r.enabled ? 'Đang bật' : 'Đang tắt'}</button>
+      </div>
+      {r.enabled && (
+        <>
+          <label className="label">Báo trước (mặc định cho mọi lịch)</label>
+          <div className="flex flex-wrap gap-2">
+            {LEAD_CHOICES.map(([v, n]) => (
+              <button key={v} className={`chip ${r.lead === v ? 'on' : ''}`} disabled={busy} onClick={() => run(() => applyRemind({ ...r, lead: v }))}>{n}</button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2 mt-2">
+            <input className="input" style={{ width: 90 }} inputMode="numeric" placeholder="tự nhập" value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ''))} />
+            <span className="muted text-sm">phút</span>
+            <button className="btn small ghost" disabled={busy || !custom || Number(custom) > 2880} onClick={() => run(async () => { const m = await applyRemind({ ...r, lead: Number(custom) }); setCustom(''); return m })}>Đặt</button>
+          </div>
+          {!isPreset && <div className="muted text-xs mt-1">Hiện đặt: {leadLabel(r.lead)} (tối đa 2880 phút).</div>}
+          <div className="muted text-xs mt-2">Lịch cả ngày được báo lúc 8 giờ sáng. Từng lịch có thể đặt riêng (hoặc tắt) trong màn sửa lịch.</div>
+          <button className="btn small ghost mt-2" disabled={busy} onClick={() => run(testRemind)}>Gửi thử thông báo</button>
+        </>
+      )}
+      {msg && <div className="text-sm mt-2" style={{ color: 'var(--accent)' }}>{msg}</div>}
     </div>
   )
 }

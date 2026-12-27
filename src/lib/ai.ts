@@ -63,6 +63,11 @@ export function itemsToDrafts(items: AiItem[], ctx: ParseContext): Draft[] {
       out.push({
         type: 'txn', kind, amount, categoryId: matchCat(ctx.cats, kind, it.category), date,
         note: (it.note ?? '').trim(), paidBy, shares,
+        // chia đúng bằng thành viên của một nhóm → gắn vào nhóm đó
+        groupId: (ctx.groups ?? []).find((g) => {
+          const ks = Object.keys(shares).filter((k) => k !== 'me').map(fold).sort().join('|')
+          return g.id && ks && ks === g.members.map(fold).sort().join('|')
+        })?.id,
       })
     } else if (it.type === 'event') {
       const title = (it.title ?? '').trim()
