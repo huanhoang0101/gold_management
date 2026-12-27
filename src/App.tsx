@@ -7,6 +7,7 @@ import CalendarPage from './pages/Calendar'
 import Settings from './pages/Settings'
 import Chat from './pages/Chat'
 import Stats from './pages/Stats'
+import { RecoveryGate } from './components/RecoveryGate'
 import { useAutoSync } from './lib/sync'
 import { useKeepPushFresh, useLocalReminders } from './lib/notify'
 import { useInbox } from './lib/friends'
@@ -38,6 +39,7 @@ export default function App() {
 
   return (
     <div style={{ maxWidth: 560, margin: '0 auto' }}>
+      <RecoveryGate />
       {tab === 'home' && <Home />}
       {tab === 'chat' && <Chat />}
       {tab === 'txn' && <Transactions />}
