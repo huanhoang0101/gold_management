@@ -8,6 +8,7 @@ import Settings from './pages/Settings'
 import Chat from './pages/Chat'
 import Stats from './pages/Stats'
 import { useAutoSync } from './lib/sync'
+import { useKeepPushFresh, useLocalReminders } from './lib/notify'
 import { useInbox } from './lib/friends'
 
 const TABS = [
@@ -25,6 +26,8 @@ export default function App() {
   const theme = useTheme()
   useApplyTheme(theme)
   useAutoSync()
+  useLocalReminders()
+  useKeepPushFresh()
   const { incoming } = useInbox()
 
   useEffect(() => {

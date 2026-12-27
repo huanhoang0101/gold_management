@@ -64,3 +64,15 @@ Danh mục mặc định có id cố định `default-N` và không tự đẩy 
 
 ## Chưa làm
 Thông báo nhắc lịch (và thông báo khi có yêu cầu bạn bè mới, hiện chỉ thấy khi mở app), quên mật khẩu, sửa riêng một lần của sự kiện lặp.
+
+## Nhắc lịch (thông báo đẩy)
+
+Trong **Cài đặt → Nhắc lịch trình** bật nhắc và chọn báo trước bao lâu (đúng giờ, 5 phút... 1 ngày, hoặc tự nhập số phút). Từng lịch có thể đặt riêng hoặc tắt trong màn sửa lịch. Lịch cả ngày được báo lúc 8 giờ sáng.
+
+- **Chỉ cần bật trong app:** nhắc hoạt động khi app đang mở (kể cả offline).
+- **Nhắc cả khi đã đóng app** (cần thiết lập một lần):
+  1. Supabase → Database → Extensions: bật `pg_cron` và `pg_net`.
+  2. SQL Editor: dán và chạy `supabase/notify.sql`.
+  3. Merge vào `main` để GitHub Action deploy hàm `notify` (hoặc deploy tay như hàm `parse`).
+  4. Trong app (đã đăng nhập): Cài đặt → bật nhắc → **Gửi thử thông báo**.
+  Khóa VAPID do hàm `notify` tự tạo và lưu trong database, bạn không phải dán khóa bí mật nào.
