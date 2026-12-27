@@ -14,3 +14,6 @@ export const supabase: SupabaseClient | null =
     : null
 
 export const cloudConfigured = !!supabase
+
+/** Mở app từ liên kết "đặt lại mật khẩu" trong email? (đọc ngay khi tải trang, trước khi Supabase xóa phần # trên URL) */
+export const openedFromRecovery = typeof location !== 'undefined' && /type=recovery/.test(location.hash)
