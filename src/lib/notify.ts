@@ -76,7 +76,7 @@ export async function testRemind(): Promise<string> {
   return data?.devices ? `Đã thử trên máy này và gửi ${data.sent}/${data.devices} thiết bị qua máy chủ.` : 'Đã thử trên máy này. Máy chủ chưa có thiết bị nào đăng ký.'
 }
 
-const toR = (e: EventItem): REvent => ({ id: e.id, title: e.title, date: e.date, allDay: e.allDay, startTime: e.startTime, location: e.location, repeat: e.repeat, exceptions: e.exceptions, remind: e.remind, deleted: e.deleted })
+const toR = (e: EventItem): REvent => ({ id: e.id, title: e.title, date: e.date, allDay: e.allDay, startTime: e.startTime, location: e.location, repeat: e.repeat, exceptions: e.exceptions, overrides: e.overrides, remind: e.remind, deleted: e.deleted })
 
 /** Khi đang mở app: kiểm tra mỗi 30 giây và hiện nhắc đến hạn (chạy được cả khi offline). */
 export function useLocalReminders() {
